@@ -1,0 +1,30 @@
+{
+ "_about": "EXAMPLE of the picture-review tier's fixed views (docs/process/picture-review.md). Replace the groups with your own places. Each view is shot through the Unity service and read by the picture-reviewer agent. `view` is a free camera (x,y,z,yaw,pitch: yaw 0 looks along +z, pitch positive looks down) or a name from KitTools.KitCapture.Views; `time` is noon, golden or night. Add a group the same way; keep view names stable, as each run is compared with the last one by name.",
+ "groups": {
+  "example_aerials": {
+   "look_for": "From straight above, north up: anything overlapping (a building in a field or on a road, a fence through a building, trees or rocks inside buildings), anything floating or sunk, pink or black materials, missing textures, a site not fully in frame.",
+   "views": [
+    {
+     "name": "example_aerial_origin",
+     "view": "0,60,0,0,90",
+     "time": "noon"
+    },
+    {
+     "name": "example_aerial_east",
+     "view": "100,60,0,0,90",
+     "time": "noon"
+    }
+   ]
+  },
+  "example_streets": {
+   "look_for": "At eye level along the street: paint or markings that float, sink or flicker; anything standing on the road (a building, fence, tree, lamp); pink or black materials; missing textures; a seam or gap in the ground.",
+   "views": [
+    {
+     "name": "example_street",
+     "view": "example_street",
+     "time": "noon"
+    }
+   ]
+  }
+ }
+}

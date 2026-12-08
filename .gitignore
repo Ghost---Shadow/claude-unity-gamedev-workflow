@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+# a project's own kit config and the service queue never belong in this repo
+kit.config.json
+queue/
+done/

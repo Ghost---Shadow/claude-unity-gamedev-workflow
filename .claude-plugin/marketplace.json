@@ -1,0 +1,12 @@
+{
+  "name": "unity-gamedev-workflow",
+  "description": "A Claude Code skill for Unity game projects: editor bridge, test and screenshot queue, agents, playtests and human review.",
+  "owner": { "name": "Souradeep Nanda" },
+  "plugins": [
+    {
+      "name": "unity-gamedev-workflow",
+      "source": "./",
+      "description": "Set up and run a Unity game project with Claude Code: editor bridge, async screenshot and test queue, agents and worktrees, heavy-job locking, playtest and human-review loops, memory seeds."
+    }
+  ]
+}

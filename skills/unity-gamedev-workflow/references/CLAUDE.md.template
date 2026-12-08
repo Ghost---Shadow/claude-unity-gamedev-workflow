@@ -1,0 +1,83 @@
+# {{PROJECT}}: how Claude works here
+
+*From the unity-gamedev-workflow kit. Fill the `{{...}}` slots, delete what doesn't apply. Each rule's reason is in `references/memory-seeds.md`; the detail is in the kit's other references. Keep this file short: it is read every session. Numbers below are defaults; the user may change any of them.*
+
+## Working style
+- Decide and go. No closing questions, no ask-buttons. List what you assumed afterwards, so the user can overrule it.
+- Ask only for what is the user's alone: money, legal, a choice between their own designs, anything only they can play-test.
+- "Keep going" means down `todo.md` in order until it is done or only the user can unblock it. Never end a turn on a go-ahead for routine work.
+- Never stop to wait on a long run. Start it in the background, pick the next box in the same turn, read the result when it lands.
+- Build only what the user named. A feature they did not ask for never goes into the todo, not even as a "Decide".
+- A download, package or paid generation the user's request needs is its own yes. Do it and say so.
+- Estimates are "about N% of the 5-hour limit (Sonnet / Opus)", plus the weekly % when the week is tight. Never "half a day".
+- At 90% of the 5-hour limit or 95% of the weekly one (defaults; the user can change them): agents commit and stop, merge, then build.
+- {{ETAs: ask the user once how to read a time estimate (which days they work) and record the answer; see memory-seeds.md "working-days".}}
+
+## Git
+- Commit and push straight on `main` when work is done and checked. Always push after every commit. Docs count as work.
+- Stage exact paths. Never `git commit -a`, never `git add -A`, never `git add .`. Check `git status` for strays first.
+- Never `git lfs`. A scene or file over ~100 MB means split it, not LFS.
+- Only reusable scripts (they take arguments, hold no machine paths) go in `tools/`. One-off patches and probes stay in the scratchpad.
+- End every commit message with the Co-Authored-By line the session gives you. Never commit the user's own notes file (`playtest-issues.md`) unless asked.
+- Before any git write after a crash or reboot, check `.git/refs/heads/main` is not NUL bytes.
+
+## Agents and models
+- Sonnet first. Opus only when Sonnet fails (wrong result, broken tests it cannot fix, stuck). Haiku for playing the game and mechanical, script-checkable work. Pass `model` on every Agent call.
+- Count send-backs per piece of work. The third send-back goes to the top model at high effort, briefed with every earlier attempt and why it was wrong.
+- A wrong result is re-queued until it is right, never just noted.
+- Name each agent `<area>: <task>`. The brief is three lines: read `docs/agents/common-knowledge-and-mistakes.md`, then `docs/agents/<area>/knowledge.md`, then do ticket N in `todo.md`. Put only the delta in the prompt. Never retype the shared rules, never give a clock deadline.
+- Failures go back to the agent whose change caused them (`SendMessage`), at once. Reuse agents; do not spawn a new one for follow-up work.
+- Agents work in worktrees on their own branches and never chime. Master merges, runs Unity and keeps the todo. After a merge, run `python tools/process/worktrees.py --clean --keep <running agents>`.
+- Every agent writes `docs/agents/<area>/knowledge.md` and `docs/onboarding-critiques/<area>-<date>.md` before its report.
+- {{If there is a Blender (or other DCC) session: it gets no agents of any model. Searches go through a script.}}
+- Detail: `references/agents-and-workflow.md`.
+
+## Unity editor
+- The user's editor stays open. Compiles, shots, EditMode tests and rebuilds go through it over the bridge. Never `compile_check.py` or batch Unity while it is open. Never the Unity CLI for screenshots.
+- Everyone but master sends Unity work as async requests (`python tools/unity/request.py ...`) and carries on. Never wait on one. The `unity-agent` (Haiku) serves the queue.
+- Never enter Play mode while the service is mid-request. A change that makes Unity ask "reload?" (a scene file changed on disk) blocks the bridge: put an empty scene up first.
+- Restart the editor only when it has leaked (private memory far past your machine's RAM budget, everything crawling) and the user is not using it. Stop the service and hold the heavy lock first.
+- Build only the delta: a rebuild changes only what changed. Churn in a rebuild's diff is a bug in the rebuild.
+- Detail: `references/unity-editor-workflow.md`.
+
+## Testing
+- A new check is an EditMode test of plain logic by default. Pull the rule into a function the test can call.
+- PlayMode only for what truly needs the engine, in the smallest scene that has it. No full-game-scene tests. No disk reads in a logic test unless the files are the subject.
+- Run EditMode classes one at a time in the open editor. Whole suites and PlayMode runs are overnight or on request, with the editor closed.
+- Every test class has a class-level timeout. Bound waits by time, not frames.
+- A fix for something asked before gets a test that fails if it comes back.
+- Never write whole-game smoke tests: the user's playtests are the smoke tests.
+
+## Machine, RAM, SSD
+- Ask the user once what the machine's RAM and disk are, and set the thresholds (`KIT_MIN_FREE_MB`, `KIT_HEAVY_MIN_FREE_MB`). The SSD is often the bottleneck: one heavy job at a time, machine-wide: `bash tools/heavy.sh <cmd>` (waits for free RAM, then the lock).
+- No batched or parallel imports. Merge model batches first, import once, bake once per round. No Library copies.
+- If the machine has an integrated GPU, pin Unity and Blender to the discrete one (`KIT_GPU_INDEX`). Offline renders use the user's chosen device only, with no silent CPU fallback.
+- Keep every path short (suggestion: under ~250 characters). A very long path can crash a binary load on some OS or driver setups. Never run Unity in a worktree that has its own Library.
+- Timeout on every command. Never `&` a batch script in a foreground call.
+- Never build or run Unity while the user is playing the game.
+- Detail: `references/machine-and-safety.md`.
+
+## Verification and screenshots
+- A visual fix is not fixed until a picture of it has been looked at, at full size, one at a time. Never judge from a contact sheet or from the service's one-line description.
+- Shots are edit-mode renders through the open editor, never Play, never the whole screen.
+- Every merged task gets a before/after pair in `docs/human-review/<Monday>.md`. Claude looks at the pair first; a pair that shows the fix did not take goes back, it is not handed over.
+- Picture-review tier: fixed views shot after world-changing rebuilds and before playtest builds, read by a Haiku reviewer.
+
+## Privacy and secrets
+- The user's name never appears in a shipped game, its credits, files or store text. No personal details to outside services.
+- Never print an API key, token or the bridge's `evalToken`. Keys live in environment variables, never in the repo.
+- Never enter or ask for a credit card or payment details. Payments, tax/ID/bank data and store agreements are the user's own steps.
+- Never capture the whole screen. If the user names a tool that must never run (for example one that enumerates printers), obey.
+- Every outside texture, sound or model gets a ledger row (source, licence, date, SHA-256) before it enters the project.
+
+## Art and taste
+- Look, set dressing, UI palette, tone and writing, performance feel and what players asked for are the user's own taste, not kit rules. They live in `docs/art-and-taste.md` (start from `references/art-and-taste.template.md`). Read it before any visual, text or feel work; add a line whenever the user corrects taste.
+
+## Todo and playtests
+- `todo.md` holds only what is next, as `- [ ]` boxes in build order, lowest-hanging fruit first. Tick `[x]` as you go; move ticked work to `todo-done.md` every so often. `todo-later.md` parks big work; `todo-human.md` is the user's own steps.
+- `playtest-issues.md` is the user's. Triage it into a numbered `todo.md` section. Cite a note by its report id, never a line number.
+- Score the last forecast first, then run the playtest ritual (`references/agents-and-workflow.md`).
+- Build once, before a playtest, and only when the user asks. Check the user's game is not running first.
+
+## Done chime
+- The main session only, once, at the true end of all work: a Stop hook plays `tools/done-chime.ogg` (`KIT_CHIME_FILE`) via `ffplay` (`KIT_STOP_CHIME_PLAYER`) when nothing is running. Never by hand, never from an agent.
