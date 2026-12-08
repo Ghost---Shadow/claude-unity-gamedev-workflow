@@ -20,7 +20,7 @@ Predictions of what the user's next playtest notes will say, made before they pl
 |---|---|---|
 | | | |
 
-Tally: right N, absent N, surprise N. Misses to carry into the prior: ...
+Score: right N, absent N, surprise N. Misses to carry into the prior: ...
 
 ## Forecast for playtest NN (the open todo, section NN)
 
