@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- `heavy.sh`: a nested call (a job under heavy.sh that calls heavy.sh again) runs at once instead of waiting on its own lock forever (`KIT_HEAVY_HELD`); the one-lock rule in its header.
+
 Folds a second round of tooling and lessons from the same project into the kit.
 
 - Scripts: Blender model tools (`blender/`: merge by distance, model check, base origin, extents, LODs, `COL_` colliders, `.blend` as the source, texture wiring, stills, inspect scripts), audits (`audit/`: duplicate and near-duplicate code, string literals), `index/asset_index.py`, `unity/coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `hooks/pre_commit_gate.sh`, `process/drive_upload.py`, `textures/fetch_ambientcg.py`, `audio/lead_silence.py`. `scripts/README.md` lists every script. `install.py` copies the new groups and the runtime C#.

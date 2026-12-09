@@ -89,6 +89,11 @@ if [ "$1" = "--status" ]; then
   exit 0
 fi
 
+# A nested call (a job run under heavy.sh that calls heavy.sh again, e.g. a script that runs Blender through it) would wait on
+# its own lock forever: the holder exports KIT_HEAVY_HELD, and a heavy.sh that sees it is already inside the lock and just runs.
+# One lock only: never take a second lock while holding this one, and never wait for this one while holding another.
+if [ -n "$KIT_HEAVY_HELD" ]; then exec "$@"; fi
+
 me=$(cat /proc/$$/winpid 2>/dev/null || echo $$)   # the Windows pid under Git Bash, so tasklist can find it
 waited=0
 say() { echo "heavy.sh [$me]: $* (waited ${waited}s)" >&2; }
@@ -131,4 +136,4 @@ while true; do
   sleep "$POLL_S"; waited=$((waited + POLL_S))
 done
 trap 'rm -f "$LOCK/holder.txt"; rmdir "$LOCK" 2>/dev/null' EXIT
-"$@"
+KIT_HEAVY_HELD="$me" "$@"
