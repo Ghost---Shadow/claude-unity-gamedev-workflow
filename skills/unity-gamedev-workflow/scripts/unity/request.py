@@ -7,7 +7,8 @@
     python tools/unity/request.py status <id>      the result (or where the request is)
     python tools/unity/request.py list             the queue and what's done
 
-A `shot` view is a name from KitTools.KitCapture.Views (a substring: "example_street"), or a free camera: world x,y,z (y in metres
+A `shot` view is a name from the views file (KIT_VIEWS, else review/views.json; a substring that fits one name is enough), a name
+from KitTools.KitCapture.Views (the C# side resolves what this file doesn't know), or a free camera: world x,y,z (y in metres
 above sea level) and yaw,pitch in degrees (yaw 0 looks along +z, 90 along +x; pitch positive looks down). Put `--` before the view
 when it starts with a minus sign (a coordinate west of the origin), or the parser takes it for an option.
 The Unity agent (.claude/agents/unity-agent.md, tools/unity/service/serve.py) answers into <service dir>/done/<id>/.
@@ -17,6 +18,8 @@ Settings (kitconfig: environment variable, then kit.config.json, then the defaul
   KIT_SERVICE_DIR   the queue/done folder. Default: <main checkout>/tools/unity/service; a worktree's request is written into the
                     main checkout's folder (a path under .claude/worktrees/ is mapped back), so every worktree reaches the one agent.
   KIT_SHOT_SIZE     WxH of a picture when --size isn't given. Default 1600x900.
+  KIT_VIEWS         the named-views file: JSON {"name": "x,y,z,yaw,pitch"}, or the picture-review tier's views.json (groups of views).
+                    Default review/views.json beside this file. A name not found there is passed on as it is.
 """
 import argparse
 import json
@@ -47,6 +50,41 @@ def service_root():
 def dirs():
     root = service_root()
     return os.path.join(root, "queue"), os.path.join(root, "done")
+
+
+def named_views():
+    """{name: 'x,y,z,yaw,pitch'} from KIT_VIEWS (a flat map, or the review tier's views.json groups)."""
+    path = kitconfig.get("KIT_VIEWS") or os.path.join(HERE, "review", "views.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    found = {}
+    if isinstance(data.get("groups"), dict):
+        for spec in data["groups"].values():
+            for v in spec.get("views", []):
+                found[v["name"]] = v["view"]
+    else:
+        found.update({k: v for k, v in data.items() if isinstance(v, str) and not k.startswith("_")})
+    return found
+
+
+def resolve(view):
+    """A free camera as it is; a name looked up (exact, then the one substring match) in the named views; anything else is
+    passed on unchanged, for KitCapture.Views on the C# side to resolve (or to say which names exist)."""
+    parts = view.split(",")
+    if len(parts) == 5:
+        try:
+            [float(p) for p in parts]
+            return view
+        except ValueError:
+            pass
+    views = named_views()
+    if view in views:
+        return views[view]
+    hits = [k for k in views if view in k]
+    return views[hits[0]] if len(hits) == 1 else view
 
 
 def new_id():
@@ -125,7 +163,7 @@ def main():
     a = ap.parse_args()
     if a.cmd == "shot":
         extra = {k: v for k, v in (("reach", a.reach), ("renders", a.renders)) if v is not None}
-        submit("shot", view=a.view, time=a.time, size=a.size, branch=a.branch, note=a.note, **extra)
+        submit("shot", view=resolve(a.view), time=a.time, size=a.size, branch=a.branch, note=a.note, **extra)
     elif a.cmd == "lineup":
         submit("lineup", paths=a.paths, size=a.size, branch=a.branch, note=a.note)
     elif a.cmd == "tests":

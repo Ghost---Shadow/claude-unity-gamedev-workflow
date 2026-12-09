@@ -42,10 +42,11 @@ Do these in order; each takes minutes. Steps marked (editor) need the Unity edit
 10. **(editor) First EditMode test.** Write one trivial test, run it with `python tools/unity/editor_tests.py <Class>`. That proves compile, refresh and test run work through the editor.
 11. **(editor) The service.** Take one shot: `python tools/unity/request.py shot <x,y,z,yaw,pitch>` then have the unity-agent run `python tools/unity/service/serve.py`. Read the picture at full size. Try a camera under the ground and confirm the log says `lifted`. Fill the `PROJECT HOOK` spots in `tools/unity/csharp` copies (named views, exposure, streaming) as needed.
 12. **First "before" shot** of a known place: it is the first human-review before. Commit the setup with exact paths.
+13. **The in-game report key (F9)**, built before the first playtest: one key takes the picture, then a one-line note, and files both with the camera as a shot spec (`references/agents-and-workflow.md` section 8). If agents ever play in the editor, make the game's save code use a copy of the saves while `Kit.AgentEvalAt` is fresh (`references/unity-editor-workflow.md` section 4).
 
 ## Daily rules in short
 
-- **Editor:** compiles, shots, EditMode classes (one at a time) and rebuilds go through the open editor. Never `compile_check.py` or batch Unity beside it. Never Play while the service is mid-request. A "reload?" dialog blocks the bridge: put an empty scene up first.
+- **Editor:** compiles, shots, EditMode classes (one at a time) and rebuilds go through the open editor. Never `compile_check.py` (editor closed only) or batch Unity beside it. Never Play while the service is mid-request. A "reload?" dialog blocks the bridge: put an empty scene up first.
 - **Heavy jobs:** `bash tools/heavy.sh <cmd>` waits for free RAM, then the lock. One at a time. Timeouts on every command. Never `&` a batch script in a foreground call.
 - **Agents:** top-tier model only after the mid-tier fails; the fast model for mechanical and play work; pass `model` on every Agent call. Brief = read the common-knowledge file, then the area's knowledge file, then ticket N; only the delta in the prompt. The third send-back of the same work goes to the top model at high effort with every earlier attempt in the brief. A wrong result is re-queued, never just noted.
 - **Worktrees:** one per agent; never run Unity in one; `python tools/process/worktrees.py --clean --keep <ids>` after every merge.
@@ -66,24 +67,29 @@ Do these in order; each takes minutes. Steps marked (editor) need the Unity edit
 | `references/CLAUDE.md.template` | the short project CLAUDE.md |
 | `references/art-and-taste.template.md` | the user's own look, taste and tone (empty slots) |
 | `references/samples/` | sanitised sample docs: agents, process, human review, ledgers, forecast, todo files, Claude agents and hooks |
-| `scripts/` | the tooling (installed to `tools/`); the C# is in `scripts/unity/csharp/` with its own README |
+| `scripts/` | the tooling (installed to `tools/`); `scripts/README.md` lists every script; the C# is in `scripts/unity/csharp/` with its own README |
 
 ## Tooling map
 
 | Path in the project | What it does |
 |---|---|
 | `tools/kitconfig.py` | every setting: environment, then `kit.config.json`, then the default |
-| `tools/heavy.sh` | one heavy job at a time, RAM wait before the lock |
+| `tools/heavy.sh` | one heavy job at a time, RAM wait (never gives up) before the lock, a dead holder's lock taken over, `--status` |
 | `tools/unity/request.py` | async request writer: `shot`, `lineup`, `tests`, `status`, `list` |
 | `tools/unity/service/serve.py` | the runner a unity-agent loops: serves the queue through the open editor |
 | `tools/unity/editor_tests.py`, `results.py` | EditMode classes in the open editor; summarise a results file |
-| `tools/unity/compile_check.py` | closed-editor compile with Unity's own compiler |
+| `tools/unity/compile_check.py` | compile with Unity's own compiler, **editor closed only** (refuses when the project is open) |
 | `tools/unity/run.sh`, `test.sh` | batch Unity wrapper and the test runner (editor closed) |
+| `tools/unity/coverage.sh`, `overcoverage.py`, `test_times_html.py` | code coverage as HTML or per test; the over-coverage report; test times as one page |
+| `tools/unity/unitypackage_extract.py` | part of a `.unitypackage` into the project without the import dialog |
 | `tools/unity/review/run.py`, `views.json` | the picture-review tier |
-| `tools/index/*` | code index, onboarding map from `// Purpose:` lines, derelict scan, PlayMode index |
+| `tools/index/*` | code index, asset index, onboarding map from `// Purpose:` lines, derelict scan, PlayMode index |
+| `tools/audit/*` | duplicate and near-duplicate code scans, string-literal scan (leads, read by hand) |
+| `tools/blender/*` | background-Blender model cleanup and checks (merge by distance, base origin, extents, LODs, `COL_` colliders, `.blend` as the source, stills); CPU only |
 | `tools/search/asset_search.py` | find an asset's files, code, tests, tools and docs without an agent |
-| `tools/hooks/*` | SubagentStop exit checklist, idle chime |
+| `tools/hooks/*` | SubagentStop exit checklist, idle chime, pre-commit gate for a rebuilt generated file |
 | `tools/process/worktrees.py` | list and clean agent worktrees |
+| `tools/process/drive_upload.py`, `tools/textures/fetch_ambientcg.py`, `tools/audio/lead_silence.py` | resumable Drive upload of a build; CC0 texture sets with a ledger line; clips with the most lead silence |
 
 ## Principles in one breath
 

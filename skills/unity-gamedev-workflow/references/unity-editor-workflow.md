@@ -29,11 +29,11 @@ The rule behind all of it: **the user leaves the editor open. Claude works throu
 1. `unity command ... script eval 'UnityEditor.AssetDatabase.Refresh(); return "refreshed";'`
 2. Wait until ready (`serve.wait_ready`, above).
 3. Read `UnityEditor.EditorUtility.scriptCompilationFailed` through eval, and the errors: `grep "error CS" <project>/Logs/Editor.log` (each message repeats per assembly and per compile: count unique lines).
-4. Never `compile_check.py` beside an open editor: it queues on the heavy lock and loads the RAM a second time.
+4. Never `compile_check.py` beside an open editor: it queues on the heavy lock and loads the RAM a second time. It refuses when `<project>/Temp/UnityLockfile` exists (the editor or a batch run has the project open); `--force` is for a stale file after a crash.
 
-**Editor closed, or a worktree the editor is not on:** `tools/unity/compile_check.py`.
-- `KIT_RSP_PROJECT=<main checkout>/<project> timeout 600 python tools/unity/compile_check.py --tests --warnings`. A worktree has no Library of its own, so it borrows another checkout's `Library/Bee` option files (`.rsp`) and compiles this checkout's sources.
-- It compiles with Unity's own Roslyn (`<Unity>/Editor/Data/DotNetSdk`, found from `UNITY_EXE`), without starting Unity: safe beside a running batch Unity.
+**Editor closed only, or a worktree the editor is not on** (it has no lockfile): `tools/unity/compile_check.py`.
+- `timeout 600 python tools/unity/compile_check.py --rsp-project <main checkout>/<project> --tests --warnings` (or `KIT_RSP_PROJECT`). A worktree has no Library of its own, so it borrows another checkout's `Library/Bee` option files (`.rsp`) and compiles this checkout's sources.
+- It compiles with Unity's own Roslyn (`<Unity>/Editor/Data/DotNetSdk`, found from `UNITY_EXE`), without starting Unity. **Editor closed only**: a second compiler beside an open editor costs minutes of RAM and SSD, so with the editor open compile through it (above).
 - **Always `--tests` when any test changed**: without it the test assemblies are not built (a duplicate helper and two bad lines once slipped through and wasted a whole run). `--only <text>` keeps errors whose path has that text (another session's half-written file). `--warnings` prints every warning under `Assets/` and fails on any: the user wants a clean console, even for harmless warnings.
 - **It exits 0 even on COMPILE FAILED.** Read the last line: it must be `COMPILE OK`. Read the first lines too: a runtime error is printed before the test errors it causes.
 - A lock queues parallel runs. It can die of memory while a batch Unity holds several GB: wait, do not retry in a loop.
@@ -91,6 +91,11 @@ python tools/unity/request.py list             # the queue and the last answers
 - **Trap: the reload dialog** (section 1). The service puts an empty scene up before each switch; master does the same before a merge that changes scenes with the editor open.
 - The unity-agent's rules: edit mode only (never press Play); one camera render or one test class at a time (never a suite, a rebuild, a bake, an import); never batch Unity; never touch the queue files or a `result.json` by hand (`describe` is the one way); never close the editor; never print the token. Its description of a picture is a first look, not a verdict: the builder reads the picture.
 - When the user takes over the editor, they halt everything first. While they have it, requests wait.
+
+**An agent's play mode runs on a copy of the saves.** A shots agent once entered play in the user's editor without the copy: the game ran on the user's own save folder, filed two bug reports there and then froze; the saves survived by luck. Two layers, so no agent has to remember:
+- The tour copy: the project's save code reads a SessionState key (`<project>.TourSaves`, say) at `SubsystemRegistration` and, when it is set, uses that folder instead of `persistentDataPath`.
+- Automatic: `serve.py`'s `Bridge.eval` prepends a line that stamps SessionState `Kit.AgentEvalAt` (`KIT_AGENT_STAMP_KEY` renames it; UTC ticks) on every eval. The save code makes a fresh copy of the saves into a temp folder and plays on it whenever that stamp is under 15 minutes old and no key is set. The user's own play later on is untouched. Tests: the window, a fresh copy, never the real folder itself. (A snippet that starts with `using` is sent as it is, unstamped.)
+- Still, before anything else in an agent's play: read the save folder through the bridge, and stop if it is the real one. Expect the editor to need a restart after a long agent play session (it grew to 15 GB on a big project).
 
 ## 5. The picture pipeline
 
@@ -156,37 +161,44 @@ python tools/unity/request.py list             # the queue and the last answers
 
 Install from the skill folder into the project (`SKILL` = `skills/unity-gamedev-workflow/`) with `python SKILL/scripts/install.py <repo-root> [--samples] [--seeds <memory-folder>]` (it never overwrites). The mapping it applies:
 
-- `SKILL/scripts/` -> `<repo>/tools/` (same sub-folders: `tools/unity/`, `tools/index/`, `tools/search/`, `tools/hooks/`, `tools/process/`, `tools/heavy.sh`, `tools/kitconfig.py`).
-- `SKILL/scripts/unity/csharp/Editor/*.cs` -> `<Unity project>/Assets/Scripts/Editor/KitTools/`; `SKILL/scripts/unity/csharp/Tests/*.cs` -> `<Unity project>/Assets/Tests/EditMode/KitTools/` (asmdef notes: `scripts/unity/csharp/README.md`).
+- `SKILL/scripts/` -> `<repo>/tools/` (same sub-folders: `tools/unity/`, `tools/index/`, `tools/search/`, `tools/hooks/`, `tools/process/`, `tools/blender/`, `tools/audit/`, `tools/audio/`, `tools/textures/`, `tools/heavy.sh`, `tools/kitconfig.py`); `scripts/README.md` lists every script, how to run it and what it reads.
+- `SKILL/scripts/unity/csharp/Editor/*.cs` -> `<Unity project>/Assets/Scripts/Editor/KitTools/`; `.../Runtime/*.cs` -> `<Unity project>/Assets/Scripts/KitTools/`; `.../Tests/*.cs` -> `<Unity project>/Assets/Tests/EditMode/KitTools/` (asmdef notes: `scripts/unity/csharp/README.md`).
 - `SKILL/references/samples/` -> the project's docs, same relative layout: `docs/...`, `todo*.md`, `claude/agents/*.md` -> `.claude/agents/`, `claude/settings.hooks.json` -> the `hooks` block of `.claude/settings.json`.
 - Settings go in the environment or one `kit.config.json` at the repo root (`python tools/kitconfig.py show` lists what is found).
 
 | Install (skill path -> project path) | What it is | What to configure |
 |---|---|---|
 | `scripts/kitconfig.py` -> `tools/kitconfig.py` | shared config lookup (env, then `kit.config.json`, then default) | optional `KIT_CONFIG` (path of the JSON file) |
-| `scripts/heavy.sh` -> `tools/heavy.sh` | one heavy job at a time, RAM wait before the lock | `KIT_HEAVY_LOCK`, `KIT_HEAVY_MIN_FREE_MB`, `KIT_HEAVY_STALE_MIN`, `KIT_HEAVY_POLL_S`, `KIT_HEAVY_WAIT_ROUNDS` |
-| `scripts/unity/request.py` -> `tools/unity/request.py` | async request writer (`shot`, `lineup`, `tests`, `status`, `list`) | `KIT_SERVICE_DIR` (optional) |
-| `scripts/unity/service/serve.py` -> `tools/unity/service/serve.py` | the runner (section 4), with the ground lift and the `lifted` log note | `UNITY_PROJECT`, `KIT_UNITY_CLI`, `KIT_BRIDGE_PORT`, `KIT_MAIN_SCENE`, `KIT_SERVICE_DIR`, `KIT_SHOT_SIZE`, `KIT_SHOT_RENDERS`, `KIT_STREAM_REACH_M`, `KIT_EYE_HEIGHT_M`; its `// PROJECT HOOK` strings call the C# tools below: supply or delete the pieces you do not have (the streamer, the exposure snap), and set which files may be dirty when a branch is checked out |
+| `scripts/heavy.sh` -> `tools/heavy.sh` | one heavy job at a time, RAM wait before the lock (never gives up by default), a crashed holder taken over by its pid, `--status` | `KIT_HEAVY_LOCK`, `KIT_HEAVY_MIN_FREE_MB`, `KIT_HEAVY_STALE_MIN`, `KIT_HEAVY_POLL_S`, `KIT_HEAVY_WAIT_ROUNDS` |
+| `scripts/unity/request.py` -> `tools/unity/request.py` | async request writer (`shot`, `lineup`, `tests`, `status`, `list`); a worktree's request lands in the main checkout's queue | `KIT_SERVICE_DIR`, `KIT_VIEWS` (named views: a JSON map or the review tier's `views.json`) |
+| `scripts/unity/service/serve.py` -> `tools/unity/service/serve.py` | the runner (section 4), with the ground lift and the `lifted` log note | `UNITY_PROJECT`, `KIT_UNITY_CLI`, `KIT_BRIDGE_PORT`, `KIT_MAIN_SCENE`, `KIT_SERVICE_DIR`, `KIT_SHOT_SIZE`, `KIT_SHOT_RENDERS`, `KIT_STREAM_REACH_M`, `KIT_EYE_HEIGHT_M`, `KIT_AGENT_STAMP_KEY`; its `// PROJECT HOOK` strings call the C# tools below: supply or delete the pieces you do not have (the streamer, the exposure snap), and set which files may be dirty when a branch is checked out |
 | `scripts/unity/editor_tests.py` -> `tools/unity/editor_tests.py` | EditMode classes one at a time in the open editor | `UNITY_PROJECT`, `KIT_UNITY_CLI`, `KIT_BRIDGE_PORT` |
 | `scripts/unity/results.py` -> `tools/unity/results.py` | summarise a test-results XML | none |
 | `scripts/unity/run.sh`, `scripts/unity/test.sh` -> `tools/unity/` | batch Unity wrapper and the test runner | `UNITY_EXE`, `UNITY_PROJECT`, `KIT_WORKERS`, `KIT_GPU_INDEX`, `KIT_MIN_FREE_MB`, `KIT_SAVE_PATH`, `KIT_TEST_OUT` |
-| `scripts/unity/compile_check.py` -> `tools/unity/compile_check.py` | closed-editor compile (section 2) | `UNITY_EXE`, `UNITY_PROJECT`, `KIT_ASSEMBLY_PREFIX`, `KIT_RSP_PROJECT`; check the `Library/Bee` layout for your Unity version |
+| `scripts/unity/compile_check.py` -> `tools/unity/compile_check.py` | closed-editor compile (section 2), **editor closed only** | `UNITY_EXE`, `UNITY_PROJECT`, `KIT_ASSEMBLY_PREFIX`, `KIT_RSP_PROJECT` (`--rsp-project`); check the `Library/Bee` layout for your Unity version |
 | `scripts/unity/review/run.py`, `views.json` -> `tools/unity/review/` | the picture-review tier | write your own `views.json` (stable names, camera, time, `look_for` per group) |
-| `scripts/process/worktrees.py` -> `tools/process/worktrees.py` | list and clean merged agent worktrees | `KIT_MAX_WORKTREES`, `KIT_MIN_FREE_GB` |
+| `scripts/process/worktrees.py` -> `tools/process/worktrees.py` | list and clean merged agent worktrees | `KIT_MAX_WORKTREES`, `KIT_MIN_FREE_GB`, `KIT_MAIN_BRANCH` (`--main`) |
 | `scripts/hooks/agent_exit_checklist.py` -> `tools/hooks/` | SubagentStop hook showing the checklist once | `KIT_NOT_BUILDERS` (your own non-builder agent types) |
 | `scripts/hooks/chime_when_idle.py` -> `tools/hooks/`, plus your own sound file | the idle chime (Stop hook; `--now` before an ask-the-user prompt) | `KIT_CHIME_FILE` (default `tools/done-chime.ogg`), `KIT_STOP_CHIME_PLAYER` (default `ffplay`, must be on PATH) |
 | `scripts/index/code_index.py`, `generate-onboarding.py`, `onboarding-template.md` -> `tools/index/` | the onboarding map from `// Purpose:` lines | `KIT_CODE_ROOTS`, `KIT_TEST_ROOTS`, `KIT_LINES_FILE` (optional; drop the coverage section if you have no lines file), the folder notes in the template |
 | `scripts/index/derelict_scan.py`, `playmode_index.py` -> `tools/index/` | unused-type scan (leads, read by hand); PlayMode class index with tiers | `KIT_CODE_ROOTS`, `KIT_TEST_ROOTS`, `KIT_LINES_FILE` |
 | `scripts/search/asset_search.py` -> `tools/search/asset_search.py` | search assets without opening a DCC tool | see its header |
+| `scripts/index/asset_index.py` -> `tools/index/` | index of every model, texture, material, sound and prefab with sizes and what uses it (`--check` for a hook) | `UNITY_PROJECT`, `KIT_GENERATED_DIR` |
+| `scripts/audit/dupes.py`, `near_dupes.py`, `find_strings.py` -> `tools/audit/` | duplicate code blocks, near-duplicate methods (signals of a missing shared helper, not a delete list), string literals by kind (player text not yet in the translation file) | `KIT_CODE_ROOTS`, `KIT_LOC_API`, `KIT_DEV_ONLY` |
+| `scripts/blender/*` -> `tools/blender/` | model cleanup and checks in background Blender (CPU only): merge by distance, base origin, extents, LODs, `COL_` colliders, `.blend` as the source, wiring textures, stills, one-purpose inspect scripts | `KIT_BLENDER_EXE`, `KIT_MODELS_DIR`, `KIT_UNITY_BLENDER_SCRIPT`, `KIT_BLENDER_CONFIG`, `KIT_LOD_TIMEOUT_S`, `UNITY_PROJECT` |
+| `scripts/unity/coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py` -> `tools/unity/` | code coverage as HTML or per test, the over-coverage report (a single-responsibility signal), test times as one page, a part of a `.unitypackage` without the import dialog | `KIT_COVERAGE_ASSEMBLIES`, `KIT_TEST_COPY`, `KIT_COVERAGE_OUT`, `KIT_TEST_OUT` |
+| `scripts/hooks/pre_commit_gate.sh` -> `tools/hooks/` | git pre-commit that refuses a commit of a rebuilt generated file (a scene, a baked asset) no review has looked at since, or whose review still has a WRONG row; install it as `.git/hooks/pre-commit` (not versioned) | `KIT_GATED_FILE`, `KIT_REVIEW_DIR`, `KIT_LANDMARK_CHECK` |
+| `scripts/process/drive_upload.py`, `textures/fetch_ambientcg.py`, `audio/lead_silence.py` | resumable Drive upload of one file (a playtest build); CC0 texture sets with a ledger line each; clips with the most lead silence | see each header |
 | `references/samples/claude/unity-agent.md`, `picture-reviewer.md` -> `.claude/agents/` | the two Haiku service agents | none; read them once |
 | `references/samples/claude/settings.hooks.json` -> `.claude/settings.json` (only the `hooks` block) | Stop chime, ask-prompt chime, SubagentStop checklist | add your own `permissions.allow` lines, if any |
 | `references/samples/docs/process/`, `docs/agents/`, `docs/human-review/`, `docs/ledgers/`, `docs/playtest-forecast.md`, `todo*.md` | the process docs, the agents' brief and knowledge files, the review layout, ledgers | rename sections to your areas; strip anything that does not apply |
 
 Editor-side C# the service needs (shipped in `scripts/unity/csharp/`; each file marks `// PROJECT HOOK:` where you supply project-specific code):
 - `KitCapture` (`Capture(outDir, w, h, renders, view, time, reach, eyeHeight)`, named-views table, exposure and camera hooks): the shot, including the ground lift and its `lifted` note. `serve.py` calls it.
-- `KitLineup` (`Shoot(paths, output, w, h)`, `Describe`, `Batch`): the lineup on a metre ruler.
+- `KitLineup` (`Shoot(paths, output, w, h)`, `Describe`, `Batch`): the lineup on a metre ruler; each model's feet and top are measured from a side-on picture of it alone, and `-lineupExtents` takes Blender's own numbers (`blender/mesh_extent.py --all`).
 - `KitStreaming` (`OpenNear(position, reach)`, `CloseOpened()`, a `Scenes` hook): only if the project streams additive scenes.
-- `KitImportChanges` (`Apply`, `CopyIfDifferent`, `WriteIfDifferent`, counters): the compare-then-apply base of build-only-the-delta.
+- `KitImportChanges` (`Apply`, `CopyIfDifferent`, `WriteIfDifferent`, `Watch`, `SaveChanged`, counters) and `AssetContents.SavePrefab` (a generated prefab saved only when its contents changed, its file ids kept): the compare-then-apply base of build-only-the-delta.
+- The scene audits and the model importers (`Runtime/` and `Editor/`): `SceneAudit` (untextured materials, boxes in one plane, per-triangle z-fights, reachable things with no collider; menu `Tools/Kit` and batch `-executeMethod`), `SceneProbe` (what is where, by name or position, `KIT_PROBE`), `BlendColliders` and `BlendLods` (a `.blend`'s `COL_` objects and `_LOD1/_LOD2` copies become colliders and a `LODGroup` on import), `ModelClipReport`, `MaterialFiles`, `ThirdPartyNotices`. `KitScanTests` covers the scanners and the name rules.
 - Tests: `OneCameraTests` (the shot's camera is temporary and gone) and `TestMemoryLog` (per-test memory CSV, on with `KIT_TEST_MEMLOG`): optional.
 
 **Patterns, not files** (build them in the project when the need shows up):
@@ -200,5 +212,6 @@ Editor-side C# the service needs (shipped in `scripts/unity/csharp/`; each file 
 2. Set auto tick; confirm a refresh compiles an edit and `scriptCompilationFailed` reads false.
 3. Write one EditMode test; run it with `editor_tests.py`.
 4. Install the capture tool (`KitCapture`) and set `KIT_MAIN_SCENE`; take one shot with `request.py shot` and `serve.py`; read the picture full size; try a camera 5 m under the ground and confirm the log says `lifted`.
-5. Add the guard hooks, the hooks block, the two agents.
+5. Add the guard hooks (`tools/hooks/pre_commit_gate.sh` for a generated file such as the main scene), the hooks block, the two agents.
 6. Take a before shot of a known place now: it is the first human-review "before".
+7. Run the scene checks once through the open editor (menus `Tools/Kit/Scene Audit`, `Check Z-Fighting (open scene)`, `Check Missing Colliders (open scene)`) so the baseline is known; run `KitScanTests` as an EditMode class if you want a second proof that compile and test run work.

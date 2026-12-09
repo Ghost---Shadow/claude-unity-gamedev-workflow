@@ -15,6 +15,7 @@ A script that lives in a sub-folder finds this module with kitconfig_path() belo
 """
 import json
 import os
+import shutil
 import sys
 
 _CACHE = {}
@@ -83,22 +84,61 @@ def config_path():
     return _CACHE.get("path")
 
 
-def find_unity_project(repo_root=None):
-    """The Unity project folder: KIT_PROJECT_DIR / UNITY_PROJECT if set, else the first folder under the repo root
-    (or the root itself) that holds ProjectSettings/ProjectVersion.txt. Returns an absolute path or None."""
+def find_unity_project(repo_root=None, up=False):
+    """The Unity project folder: UNITY_PROJECT / KIT_PROJECT_DIR if set, else the first folder under the repo root (or the root
+    itself) that holds ProjectSettings/ProjectVersion.txt; with up=True also each parent folder in turn. Absolute path or None."""
     root = os.path.abspath(repo_root or os.getcwd())
     explicit = get("UNITY_PROJECT") or get("KIT_PROJECT_DIR")
     if explicit:
         return explicit if os.path.isabs(explicit) else os.path.abspath(os.path.join(root, explicit))
-    if os.path.isfile(os.path.join(root, "ProjectSettings", "ProjectVersion.txt")):
-        return root
-    try:
-        for name in sorted(os.listdir(root)):
-            if os.path.isfile(os.path.join(root, name, "ProjectSettings", "ProjectVersion.txt")):
-                return os.path.join(root, name)
-    except OSError:
-        pass
-    return None
+    while True:
+        if os.path.isfile(os.path.join(root, "ProjectSettings", "ProjectVersion.txt")):
+            return root
+        try:
+            for name in sorted(os.listdir(root)):
+                if os.path.isfile(os.path.join(root, name, "ProjectSettings", "ProjectVersion.txt")):
+                    return os.path.join(root, name)
+        except OSError:
+            pass
+        parent = os.path.dirname(root)
+        if not up or parent == root:
+            return None
+        root = parent
+
+
+def get_list(key, default=None, sep=";"):
+    """A `sep`-separated setting as a list of non-empty strings (the default's entries when unset)."""
+    raw = get(key, default)
+    return [p.strip() for p in raw.split(sep) if p.strip()] if raw else []
+
+
+def blender_exe():
+    """KIT_BLENDER_EXE, else `blender` on PATH, else Blender's usual Windows install path (a launcher then fails loudly if absent)."""
+    return (get("KIT_BLENDER_EXE") or shutil.which("blender")
+            or (r"C:\Program Files\Blender Foundation\Blender\blender.exe" if os.name == "nt" else "blender"))
+
+
+def code_root(repo_root=None):
+    """The first folder of KIT_CODE_ROOTS (relative ones from the repo root), else <Unity project>/Assets/Scripts when it exists,
+    else <Unity project>/Assets, else the working directory. For the single-folder audits (dupes, near_dupes, find_strings)."""
+    root = os.path.abspath(repo_root or os.getcwd())
+    roots = get_list("KIT_CODE_ROOTS")
+    if roots:
+        return roots[0] if os.path.isabs(roots[0]) else os.path.abspath(os.path.join(root, roots[0]))
+    project = find_unity_project(root)
+    if project:
+        for rel in ("Assets/Scripts", "Assets"):
+            if os.path.isdir(os.path.join(project, *rel.split("/"))):
+                return os.path.join(project, *rel.split("/"))
+    return root
+
+
+def need_unity_project(repo_root=None, up=False):
+    """find_unity_project, or exit with the message saying what to set."""
+    project = find_unity_project(repo_root, up)
+    if not project:
+        sys.exit("No Unity project found: set UNITY_PROJECT to the folder that holds Assets and ProjectSettings.")
+    return project
 
 
 def main(argv):

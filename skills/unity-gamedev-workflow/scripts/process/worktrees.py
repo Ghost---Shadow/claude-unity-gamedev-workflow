@@ -7,6 +7,7 @@ ones will fill an SSD to a low-disk warning, so the coordinator runs this after 
     python tools/process/worktrees.py              the list: branch, merged into main or not, uncommitted changes, and the free disk
     python tools/process/worktrees.py --clean      remove every merged worktree with nothing uncommitted, and its branch
     python tools/process/worktrees.py --clean --keep agent-abc123   ...but leave these (a running agent's, one the user will ask more of)
+    python tools/process/worktrees.py --main trunk              the branch "merged" is measured against (default KIT_MAIN_BRANCH, else main)
 
 Exit 1 when there are more than KIT_MAX_WORKTREES worktrees or less than KIT_MIN_FREE_GB free, so a script or a hook can warn.
 
@@ -50,8 +51,8 @@ def worktrees():
     return found
 
 
-def merged(branch):
-    return git("merge-base", "--is-ancestor", branch, MAIN)[0] == 0
+def merged(branch, main=None):
+    return git("merge-base", "--is-ancestor", branch, main or MAIN)[0] == 0
 
 
 def dirty(path):
@@ -64,11 +65,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--clean", action="store_true")
     ap.add_argument("--keep", nargs="*", default=[])
+    ap.add_argument("--main", default=MAIN, help="the branch \"merged\" is measured against (default KIT_MAIN_BRANCH, else main)")
     a = ap.parse_args()
     rows = worktrees()
     removed = 0
     for path, branch in rows:
-        m, d = merged(branch), dirty(path)
+        m, d = merged(branch, a.main), dirty(path)
         kept = any(k in path or k in branch for k in a.keep)
         state = ("merged" if m else "NOT MERGED") + (f", {len(d)} uncommitted" if d else "") + (", kept" if kept else "")
         if a.clean and m and not d and not kept:

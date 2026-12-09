@@ -33,7 +33,7 @@
 - Detail: `references/agents-and-workflow.md`.
 
 ## Unity editor
-- The user's editor stays open. Compiles, shots, EditMode tests and rebuilds go through it over the bridge. Never `compile_check.py` or batch Unity while it is open. Never the Unity CLI for screenshots.
+- The user's editor stays open. Compiles, shots, EditMode tests and rebuilds go through it over the bridge. Never `compile_check.py` (editor closed only: it refuses when the project is open) or batch Unity while it is open. Never the Unity CLI for screenshots.
 - Everyone but master sends Unity work as async requests (`python tools/unity/request.py ...`) and carries on. Never wait on one. The `unity-agent` (Haiku) serves the queue.
 - Never enter Play mode while the service is mid-request. A change that makes Unity ask "reload?" (a scene file changed on disk) blocks the bridge: put an empty scene up first.
 - Restart the editor only when it has leaked (private memory far past your machine's RAM budget, everything crawling) and the user is not using it. Stop the service and hold the heavy lock first.
@@ -60,6 +60,7 @@
 ## Verification and screenshots
 - A visual fix is not fixed until a picture of it has been looked at, at full size, one at a time. Never judge from a contact sheet or from the service's one-line description.
 - Shots are edit-mode renders through the open editor, never Play, never the whole screen.
+- Placing props live: after placing, shoot each new piece close, from its front, and check which way it faces before calling the room ready.
 - Every merged task gets a before/after pair in `docs/human-review/<Monday>.md`. Claude looks at the pair first; a pair that shows the fix did not take goes back, it is not handed over.
 - Picture-review tier: fixed views shot after world-changing rebuilds and before playtest builds, read by a Haiku reviewer.
 

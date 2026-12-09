@@ -6,7 +6,7 @@ It is **process and tooling only**. Art direction, look, set dressing, UI palett
 
 ## Status
 
-Version 0.1.0. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
+Version 0.2.0. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
 
 ## Install
 
@@ -51,7 +51,7 @@ skills/unity-gamedev-workflow/
   scripts/                   mirrors a project's tools/ folder (see below)
 ```
 
-Scripts (installed to `tools/`): `kitconfig.py` (all settings), `heavy.sh`, `unity/` (`request.py`, `service/serve.py`, `editor_tests.py`, `results.py`, `compile_check.py`, `run.sh`, `test.sh`, `review/run.py` + `views.json`, `csharp/` editor-side helpers and tests), `index/` (code index, onboarding map, derelict scan, PlayMode index), `search/asset_search.py`, `hooks/` (exit checklist, idle chime), `process/worktrees.py`.
+Scripts (installed to `tools/`; `skills/unity-gamedev-workflow/scripts/README.md` lists every one, how to run it and what it reads): `kitconfig.py` (all settings), `heavy.sh`, `unity/` (`request.py`, `service/serve.py`, `editor_tests.py`, `results.py`, `compile_check.py` (editor closed only), `run.sh`, `test.sh`, `coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `review/run.py` + `views.json`, `csharp/` editor-side and runtime helpers, scene audits, model importers and tests), `blender/` (merge by distance, model checks, LODs, colliders, `.blend` as the source, background Blender, CPU only), `audit/` (duplicate and near-duplicate code, string scan), `index/` (code index, asset index, onboarding map, derelict scan, PlayMode index), `search/asset_search.py`, `hooks/` (exit checklist, idle chime, pre-commit gate), `process/` (`worktrees.py`, `drive_upload.py`), `textures/fetch_ambientcg.py`, `audio/lead_silence.py`.
 
 Places where a project must supply something are marked `PROJECT HOOK` in the scripts and the C#.
 
@@ -73,6 +73,7 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 | `KIT_BRIDGE_PORT` | `port` field of `Library/Pipeline/.unity-pipeline-port` | bridge port (the token is never read) |
 | `KIT_CONFIG` | none | explicit path of the config file |
 | `KIT_SAVE_PATH` | none (check skipped) | save file whose md5 is compared before and after batch runs |
+| `KIT_AGENT_STAMP_KEY` | `Kit.AgentEvalAt` | SessionState key `serve.py` stamps (UTC ticks) on every eval, so game code can tell an agent's play from the user's and use a copy of the saves |
 
 ### Heavy jobs, memory, batch Unity
 
@@ -80,9 +81,9 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 |---|---|---|
 | `KIT_HEAVY_LOCK` | `<OS temp dir>/kit-heavy.lock` | lock directory for `heavy.sh` |
 | `KIT_HEAVY_MIN_FREE_MB` | 1500 | free memory to wait for before taking the lock |
-| `KIT_HEAVY_STALE_MIN` | 40 | a lock older than this (minutes) is taken over |
+| `KIT_HEAVY_STALE_MIN` | 2 | a lock with no holder record, older than this (minutes), is taken over; a lock with a holder is taken over only when its process is gone, never by age |
 | `KIT_HEAVY_POLL_S` | 15 | seconds between checks |
-| `KIT_HEAVY_WAIT_ROUNDS` | 40 | memory checks before trying the lock anyway |
+| `KIT_HEAVY_WAIT_ROUNDS` | 0 | memory checks before trying the lock anyway; 0 = wait as long as it takes |
 | `KIT_MIN_FREE_MB` | 1500 | memory guard for batch Unity and test runs |
 | `KIT_MEM_WAIT_ROUNDS`, `KIT_MEM_WAIT_S` | 30, 10 | how long `run.sh` waits for that memory |
 | `KIT_WORKERS` | 2 | Unity batch job workers |
@@ -106,7 +107,7 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 | `KIT_TEST_MEMLOG` | unset | env var that turns on the per-test memory CSV (C# `TestMemoryLog`) |
 | `KIT_RUNTIME_DIR`, `KIT_TESTS_DIR` | `Scripts`, `Tests` | source folders `compile_check.py` compiles |
 | `KIT_EXTRA_ASSEMBLIES` | none | extra assemblies, `Name=Folder[\|package[\|DEFINE]]`, comma-separated |
-| `KIT_RSP_PROJECT` | unset | another checkout's project whose `Library/Bee` holds Unity's last compile options |
+| `KIT_RSP_PROJECT` | unset | another checkout's project whose `Library/Bee` holds Unity's last compile options (`compile_check.py --rsp-project`); `compile_check.py` is for the editor closed only |
 | `KIT_COMPILE_LOCK_WAIT_S`, `KIT_COMPILE_LOCK_STALE_S`, `KIT_COMPILE_TIMEOUT_S` | 1500, 600, 900 | compile lock and run limits |
 
 ### The service (shots, lineups, test requests)
@@ -114,6 +115,7 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 | Key | Default | Meaning |
 |---|---|---|
 | `KIT_SERVICE_DIR` | `<main checkout>/tools/unity/service` | queue and done folder |
+| `KIT_VIEWS` | `review/views.json` beside `request.py` | named views for `request.py shot`: a JSON map `{"name": "x,y,z,yaw,pitch"}` or the review tier's `views.json` |
 | `KIT_SHOT_SIZE` | 1600x900 | picture size |
 | `KIT_SHOT_RENDERS` | 32 | renders per picture so temporal effects converge |
 | `KIT_STREAM_REACH_M` | 250 | metres within which streamed scenes are opened for a shot (0 = none) |
@@ -162,8 +164,25 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 | `KIT_SEARCH_TEXT_EXT` | `.cs,.py,.md,.sh,.json,.txt,.csv` | text extensions searched |
 | `KIT_SEARCH_LIMIT` | 40 | hits per section |
 | `KIT_DCC_EXTS` | `.blend` | DCC source extensions for `--blend` |
-| `KIT_BLENDER_EXE`, `KIT_BLEND_SUMMARY` | none | optional: summarise `.blend` files |
+| `KIT_BLENDER_EXE`, `KIT_BLEND_SUMMARY` | `blender` on PATH, else the usual Windows install path; none | Blender for every `blender/` launcher and the `.blend` summary |
 | `KIT_BLEND_LOCK`, `KIT_BLEND_TIMEOUT_S`, `KIT_BLEND_WAIT_S` | `<OS temp dir>/kit-blend.lock`, 900, 3600 | that summary's lock and limits |
+
+### Coverage, models, audits, gates
+
+| Key | Default | Meaning |
+|---|---|---|
+| `KIT_COVERAGE_ASSEMBLIES` | none, required | comma list of assemblies `coverage.sh` measures |
+| `KIT_TEST_COPY` | none | another checkout `coverage.sh` runs in, so work in this one goes on |
+| `KIT_COVERAGE_OUT` | `<OS temp dir>/kit-coverage` | where coverage reports go |
+| `KIT_MODELS_DIR` | none | folder of models, each `<folder>/<id>/<id>.blend` (or `.fbx`), for `blender/` scripts that take `--models` or `--folder` |
+| `KIT_UNITY_BLENDER_SCRIPT` | none | `<Unity install>/Editor/Data/Tools/Unity-BlenderToFBX.py`, for `check_blends.py` |
+| `KIT_BLENDER_CONFIG` | Blender's own config folder | where `install_unity_hook.py` puts its startup script |
+| `KIT_LOD_TIMEOUT_S` | 600 | one Blender run of `make_lods.py` |
+| `KIT_LOC_API`, `KIT_DEV_ONLY` | `Loc\.(Get\|Has\|Format\|Or)`; `/Editor/\|/Tests/\|Console\|Telemetry` | regexes for `find_strings.py`: the localisation call that takes a key, and paths whose text only developers read |
+| `KIT_GATED_FILE` | none (no gate) | repo-relative path `pre_commit_gate.sh` guards |
+| `KIT_REVIEW_DIR` | `docs/test-runs/picture-review` | folder of review reports the gate reads (newest `*.md` counts) |
+| `KIT_LANDMARK_CHECK` | none | optional command the gate runs first; non-zero refuses the commit |
+| `KIT_PROBE` | none | environment variable only (a Unity editor cannot read `kit.config.json`): what `SceneProbe` looks up |
 
 ## License
 
