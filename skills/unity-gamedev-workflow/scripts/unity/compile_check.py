@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """
-tools/unity/compile_check.py [--tests] [--warnings] [--only <text>]
-Compiles the project's scripts with Unity's own compiler (Roslyn from the editor's DotNetSdk), without running Unity: quick, and
-safe while a batch Unity runs or the editor is open. It takes the options from Unity's last compile (Library/Bee/.../*.rsp) and
+tools/unity/compile_check.py [--tests] [--warnings] [--only <text>] [--rsp-project <other project>] [--force]
+Compiles the project's scripts with Unity's own compiler (Roslyn from the editor's DotNetSdk), without running Unity.
+EDITOR CLOSED ONLY: with the editor open on this project, compile through it (AssetDatabase.Refresh over the bridge, then read the
+console; references/unity-editor-workflow.md section 2): a second compiler beside it costs minutes of RAM and SSD. It refuses when
+<project>/Temp/UnityLockfile exists (the editor or a batch run has the project open) unless --force. A git worktree the editor is
+not on has no lockfile: use it there with --rsp-project (the main checkout's project, whose Library holds Unity's last compile).
+It takes the options from Unity's last compile (Library/Bee/.../*.rsp) and
 every .cs under Assets/<KIT_RUNTIME_DIR> as it stands now, so new files count.
+--rsp-project (same as KIT_RSP_PROJECT) takes the options from another checkout's Library.
 --tests compiles the EditMode and PlayMode tests and the editor scripts too, against what it just built. --only keeps errors
 whose path has that text, for working beside someone else's half-finished file. --warnings prints every warning in Assets/ too
 (each file:line once; the packages' are left out) and fails on any: keep the editor's console clean. Runs one at a time: a lock
@@ -187,7 +192,15 @@ def main():
     parser.add_argument("--tests", action="store_true")
     parser.add_argument("--warnings", action="store_true")
     parser.add_argument("--only")
+    parser.add_argument("--rsp-project", help="another checkout's Unity project whose Library has Unity's last compile (same as KIT_RSP_PROJECT)")
+    parser.add_argument("--force", action="store_true", help="compile although the project looks open in Unity (a stale Temp/UnityLockfile)")
     args = parser.parse_args()
+    if args.rsp_project:
+        global RSP_PROJECT
+        RSP_PROJECT = args.rsp_project
+    if not args.force and os.path.exists(os.path.join(PROJECT, "Temp", "UnityLockfile")):
+        sys.exit("COMPILE REFUSED: Unity has this project open (Temp/UnityLockfile exists). Compile through the open editor instead "
+                 "(references/unity-editor-workflow.md section 2); after a crash that left the file behind, run again with --force.")
     out = os.path.join(tempfile.gettempdir(), "kit-compile-" + re.sub(r"[^A-Za-z0-9_.-]", "_", NAME))
     os.makedirs(out, exist_ok=True)
     lock()

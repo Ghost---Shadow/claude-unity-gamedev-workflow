@@ -571,7 +571,7 @@ With the SSD paging, the user asked for shots to run sequentially, no parallelis
 **Why:** parallel heavy jobs thrash the SSD and the RAM together and gain nothing. Waiting while holding the lock blocks everyone.
 
 **How to apply:**
-- `bash tools/heavy.sh <cmd>`: waits for `KIT_HEAVY_MIN_FREE_MB` available RAM, then takes a shared lock (`KIT_HEAVY_LOCK`, a directory in the OS temp dir by default), runs the command, frees the lock. A lock older than `KIT_HEAVY_STALE_MIN` minutes is a crashed holder's and is taken over.
+- `bash tools/heavy.sh <cmd>`: waits for `KIT_HEAVY_MIN_FREE_MB` available RAM (for as long as it takes: a job that gave up waiting ran anyway and paged), then takes a shared lock (`KIT_HEAVY_LOCK`, a directory in the OS temp dir by default) that records its holder's pid, runs the command, frees the lock. A waiter takes the lock over only when that process is gone, never by the lock's age, so a long rebuild is never run over. `bash tools/heavy.sh --status` shows the holder.
 - Use it for compiles, dotnet runs, Unity batch/shot/test runs, Blender renders and bakes. A Blender session's wrappers call Blender through it inside their own Blender lock.
 - With the editor open, compile and shoot inside it instead (the bridge), not through heavy.sh.
 - Say when a job is waiting and for what.
@@ -721,6 +721,29 @@ After many turns spent teleporting a game copy to find two prefabs, the user sai
 - Use the running game only for what needs play: a quest state, a place in the world, behaviour. Keep it to a few shots.
 - Ground a model by its drawn picture (render alone, side-on and orthographic against a key colour, take the lowest and highest rows) or by the DCC tool's numbers, not by a skinned mesh's loose bounds.
 - Picture tests that remain are explicit and on demand: run one by name when what it shows changes, and read its pictures full size.
+```
+
+### close-up-each-placed-piece
+```markdown
+---
+name: close-up-each-placed-piece
+description: "When placing props live, take a close shot of each new piece from its front and check which way it faces before reporting the room ready."
+metadata:
+  type: feedback
+---
+
+The user asked, after a room was reported done: "why don't you take screenshots of the things you place?" Two new benches had gone in backwards.
+
+**Why:** clash and height checks on a wide shot do not show a model's front. Model fronts are not consistent across sources.
+
+**How to apply:**
+- After placing, shoot each new piece close from its front (or one shot per wall where every piece is large). Its seat, front, picture or drawers face the room, its back the wall.
+- A model whose front convention you have not seen: shoot it first, turn it 180 degrees about its middle if backwards. Check a seat's facing by shape (the centroid of vertices above 65% of its height is the backrest; the front is the other way), then confirm from the side or a diagonal.
+- Moved or rotated pieces can draw stale in captures (instance data not refreshed while the editor sits unfocused); deleted pieces too. Trust bounds read back by script, swap moved pieces for fresh copies, or request a script reload before the shot, and say so if a picture cannot be trusted. The user's own Scene view goes stale the same way: force a fresh draw before handing a room over.
+- A piece set in a frame (a door) is fitted by its drawn bounds, then checked in its frame from straight on: no gap at the sides or top.
+- Rooms stack: a placing helper that finds the floor from "the room at this x,z" can pick the wrong floor. Name the room when placing, and list a room's new pieces by height too.
+- Never mirror a model with a negative scale: its triangles flip and the renderer culls them. Turn it 180 degrees about its bounds centre, or have a left-handed variant built.
+- An exception partway through an eval keeps the edits made before it: re-running doubles them.
 ```
 
 ---
@@ -892,11 +915,12 @@ Add these lines to the new project's `MEMORY.md` (keep each under one line):
 - [Build once](build-once-before-a-playtest.md) — one build per playtest, on request; not while the user plays
 - [Unity alpha crashes](unity-alpha-crashes.md) — CONDITIONAL: expect random crashes; glance at our exceptions
 - [Testing](testing-editmode-first.md) — EditMode first, smallest scenes, no disk, overnight full runs
-- [One heavy job](one-heavy-job-at-a-time.md) — heavy.sh: RAM wait before the lock
+- [One heavy job](one-heavy-job-at-a-time.md) — heavy.sh: RAM wait (never gives up) before the lock; a dead holder's lock taken over
 - [SSD bottleneck](ssd-bottleneck.md) — no batched/parallel imports; one bake per round
 - [Machine limits](machine-limits.md) — ASK ONCE: RAM headroom, discrete GPU pin (KIT_GPU_INDEX), short paths, commit early
 - [Scene size](scene-size-yardstick.md) — 100 MB means split; never LFS
 - [Verify with pictures](verify-with-pictures.md) — visual fix = looked-at picture, full size, edit mode
+- [Close-up each piece](close-up-each-placed-piece.md) — shoot each placed piece from its front
 - [Human review](human-review-pairs.md) — weekly before/after pairs, Claude checks first
 - [Picture-review tier](picture-review-tier.md) — fixed views read by a Haiku reviewer
 - [Look ad hoc](look-ad-hoc.md) — a lineup scene for looks, not the game

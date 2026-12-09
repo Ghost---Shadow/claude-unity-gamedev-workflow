@@ -4,9 +4,11 @@
     python install.py <repo-root> [--no-csharp] [--samples] [--seeds <memory-folder>]
 
   <repo-root>      your game repo (the folder that holds, or will hold, the Unity project folder and docs/)
-  (always)         scripts/*  ->  <repo-root>/tools/*          (kitconfig.py, heavy.sh, unity/, index/, search/, hooks/, process/)
+  (always)         scripts/*  ->  <repo-root>/tools/*          (kitconfig.py, heavy.sh, unity/, index/, search/, hooks/, process/,
+                   blender/, audit/, audio/, textures/)
                    a starter <repo-root>/kit.config.json (add it to your own .gitignore if it holds machine paths)
-  --no-csharp      skip the editor-side C#: scripts/unity/csharp/Editor -> <project>/Assets/Scripts/Editor/KitTools,
+  --no-csharp      skip the Unity-side C#: scripts/unity/csharp/Editor -> <project>/Assets/Scripts/Editor/KitTools,
+                   scripts/unity/csharp/Runtime -> <project>/Assets/Scripts/KitTools,
                    scripts/unity/csharp/Tests -> <project>/Assets/Tests/EditMode/KitTools (see scripts/unity/csharp/README.md for asmdefs)
   --samples        also copy references/samples: docs/* -> <repo-root>/docs/*, todo*.md and playtest-issues.md -> the repo root,
                    claude/*.md -> .claude/agents/, and references/art-and-taste.template.md -> docs/art-and-taste.md
@@ -104,6 +106,7 @@ def main(argv):
         project = find_project(repo)
         if project:
             copy_tree(os.path.join(scripts_csharp, "Editor"), os.path.join(project, "Assets", "Scripts", "Editor", "KitTools"))
+            copy_tree(os.path.join(scripts_csharp, "Runtime"), os.path.join(project, "Assets", "Scripts", "KitTools"))
             copy_tree(os.path.join(scripts_csharp, "Tests"), os.path.join(project, "Assets", "Tests", "EditMode", "KitTools"))
         else:
             print("no Unity project found under %s: C# skipped (set UNITY_PROJECT and rerun)" % repo)

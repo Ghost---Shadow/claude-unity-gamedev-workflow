@@ -13,7 +13,7 @@ Never batch Unity, never a whole suite: one camera render per shot, one test cla
 The editor is the main checkout's project, so what it runs is the main checkout's code. A request for another branch (an agent's
 worktree branch) is served by checking that branch's commit out in the main checkout, detached, letting the editor refresh and
 compile, serving every request for it, then checking the original branch out again. Only with a clean tree (paths listed in
-KIT_ALLOWED_DIRTY aside): nothing is stashed or discarded; otherwise the request waits.
+KIT_ALLOWED_DIRTY aside, and uncommitted files the switch would not touch): nothing is stashed or discarded; otherwise the request waits.
 
 The C# it calls is generic and lives in tools/unity/csharp (KitTools.KitCapture.Capture, KitTools.KitLineup.Shoot/Describe,
 installed under <project>/Assets/Scripts/Editor): see csharp/README.md. Test runs go through editor_tests.py, which must offer
@@ -36,6 +36,9 @@ Settings (kitconfig: environment variable, then kit.config.json, then the defaul
                          can miss what streams in); 0 turns the warm-up off. Default 20.
   KIT_BRIDGE_TIMEOUT_S   one bridge call (a shot, a lineup). Default 300.
   KIT_TEST_TIMEOUT_S     one test class. Default 600.
+  KIT_AGENT_STAMP_KEY    the SessionState key every eval stamps with the UTC ticks of the agent's last call, so game code can tell an
+                         agent's play-mode session from the user's (it then plays on a copy of the saves, never on the user's own:
+                         see references/unity-editor-workflow.md, "An agent's play mode runs on a copy of the saves"). Default Kit.AgentEvalAt.
 Named constants below (STATUS_TIMEOUT_S, PING_TIMEOUT_S, POLL_S, SETTLED_ROUNDS, TICK_MS, OPEN_SCENE_TIMEOUT_S, RELEASE_TIMEOUT_S,
 SLACK_S, FALLBACK_PORT) are the fixed limits of the bridge dialogue.
 """
@@ -70,6 +73,7 @@ EYE_HEIGHT_M = kitconfig.get_float("KIT_EYE_HEIGHT_M", 1.7)
 ALLOWED_DIRTY = tuple(p.strip().replace("\\", "/") for p in kitconfig.get("KIT_ALLOWED_DIRTY", "").split(",") if p.strip())
 READY_LIMIT_S = kitconfig.get_int("KIT_READY_LIMIT_S", 900)
 WARM_WAIT_S = kitconfig.get_int("KIT_WARM_WAIT_S", 20)
+STAMP_KEY = kitconfig.get("KIT_AGENT_STAMP_KEY", "Kit.AgentEvalAt")
 BRIDGE_TIMEOUT_S = kitconfig.get_int("KIT_BRIDGE_TIMEOUT_S", 300)
 TEST_TIMEOUT_S = kitconfig.get_int("KIT_TEST_TIMEOUT_S", 600)
 
@@ -148,7 +152,13 @@ class Bridge:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + SLACK_S)
         return (r.stdout + r.stderr).strip()
 
+    # Every eval stamps when an agent last drove the editor, so game code can tell an agent's play-mode session from the user's
+    # (to play on a copy of the saves): UnityEditor.SessionState.GetString(STAMP_KEY). A snippet that starts with `using` is left as is.
+    AGENT_STAMP = f'UnityEditor.SessionState.SetString("{STAMP_KEY}", System.DateTime.UtcNow.Ticks.ToString());\n'
+
     def eval(self, code, timeout=None):
+        if not code.lstrip().startswith("using"):
+            code = self.AGENT_STAMP + code
         return self.run("script", "eval", "--caller", "plugin", "--skill", "unity-cli", code, timeout=timeout)
 
 
@@ -235,11 +245,19 @@ def repo_root(project):
     return os.path.abspath(top) if r.returncode == 0 and top else os.path.dirname(os.path.abspath(project))
 
 
-def checkout_clean(repo):
-    """The dirty paths (git status --porcelain, untracked included) that KIT_ALLOWED_DIRTY doesn't allow."""
+def checkout_clean(repo, target=None):
+    """The dirty paths (git status --porcelain, untracked included) that block checking `target` out. KIT_ALLOWED_DIRTY paths and
+    solution files (.sln/.slnx, which the editor rewrites) never count; with a target, only files the switch would touch do
+    (git carries an untouched file across a checkout as it is, and back)."""
     r = subprocess.run(["git", "-C", repo, "status", "--porcelain"], capture_output=True, text=True)
     dirty = [l[3:].strip().strip('"') for l in r.stdout.splitlines() if l.strip()]
-    return [d for d in dirty if not d.startswith(ALLOWED_DIRTY)]
+    dirty = [d for d in dirty if not d.startswith(ALLOWED_DIRTY) and not d.endswith((".sln", ".slnx"))]
+    if target and dirty:
+        touched = subprocess.run(["git", "-C", repo, "diff", "--name-only", "HEAD", target], capture_output=True, text=True)
+        if touched.returncode == 0:
+            changed = set(touched.stdout.split())
+            dirty = [d for d in dirty if d in changed]
+    return dirty
 
 
 def wait_ready(b, log, limit=None):
@@ -293,7 +311,7 @@ def release_scene(b, log):
 
 def switch(repo, target, log):
     """Checks `target` out in the main checkout, detached when it's another worktree's branch. Returns an error or None."""
-    left = checkout_clean(repo)
+    left = checkout_clean(repo, target)
     if left:
         return f"the main checkout has uncommitted changes ({', '.join(left[:3])}...): the branch request waits"
     r = subprocess.run(["git", "-C", repo, "checkout", "--detach", target], capture_output=True, text=True)

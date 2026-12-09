@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+- `heavy.sh`: a nested call (a job under heavy.sh that calls heavy.sh again) runs at once instead of waiting on its own lock forever (`KIT_HEAVY_HELD`); the one-lock rule in its header.
+
+Folds a second round of tooling and lessons from the same project into the kit.
+
+- Scripts: Blender model tools (`blender/`: merge by distance, model check, base origin, extents, LODs, `COL_` colliders, `.blend` as the source, texture wiring, stills, inspect scripts), audits (`audit/`: duplicate and near-duplicate code, string literals), `index/asset_index.py`, `unity/coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `hooks/pre_commit_gate.sh`, `process/drive_upload.py`, `textures/fetch_ambientcg.py`, `audio/lead_silence.py`. `scripts/README.md` lists every script. `install.py` copies the new groups and the runtime C#.
+- Editor-side C#: scene audits (untextured materials, coplanar boxes, z-fights, missing colliders), `SceneProbe`, `BlendColliders`, `BlendLods`, model importers and reports, more tests; `KitImportChanges` gains `AssetContents`, `PrefabRecords`, `UnityYaml` and a save-only-changed helper; `KitLineup` measures each model from a side-on picture of it alone and takes Blender's extents. Still not compiled in a fresh project.
+- `heavy.sh` merged with a stronger version: records the holder's pid, takes a lock over only when its process is gone, never gives up waiting for memory by default, `--status`, progress every 5 minutes. Defaults changed: `KIT_HEAVY_STALE_MIN` 40 to 2 (holderless locks only), `KIT_HEAVY_WAIT_ROUNDS` 40 to 0 (wait as long as it takes).
+- `serve.py` stamps every eval (`KIT_AGENT_STAMP_KEY`, default `Kit.AgentEvalAt`) so game code can run an agent's play on a copy of the saves; `request.py` takes named views (`KIT_VIEWS`); `worktrees.py --main`; `compile_check.py` is "editor closed only" (refuses on `Temp/UnityLockfile`, `--rsp-project`, `--force`).
+- `kitconfig.py`: `get_list`, `blender_exe`, `code_root`, `find_unity_project(up=)`, `need_unity_project`.
+- New settings: `KIT_AGENT_STAMP_KEY`, `KIT_VIEWS`, `KIT_COVERAGE_ASSEMBLIES`, `KIT_TEST_COPY`, `KIT_COVERAGE_OUT`, `KIT_MODELS_DIR`, `KIT_UNITY_BLENDER_SCRIPT`, `KIT_BLENDER_CONFIG`, `KIT_LOD_TIMEOUT_S`, `KIT_LOC_API`, `KIT_DEV_ONLY`, `KIT_GATED_FILE`, `KIT_REVIEW_DIR`, `KIT_LANDMARK_CHECK`, `KIT_PROBE` (environment only).
+- References: the in-game report key (F9) and the note-to-fix before/after loop; an agent's play on a copy of the saves; heavy-lock rules; pre-commit gate for generated files; asset index and duplicate scans; the `close-up-each-placed-piece` memory seed; the install tables list every new script and setting.
+
 ## 0.1.0
 
 First public version. Extracted from a real Unity project and generalised.
