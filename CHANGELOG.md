@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- `serve.py` always goes back to the branch it left: it records it in `.git/serve-home` and returns in a `finally`; a run killed from outside is put right by the next run.
+- Todo: box ids (`<section>-<n>`) never move; a reopened box is un-ticked in place and referenced by id from the week it's queued for. Reports made while the user reviews are re-queued to next week, not fixed on the spot.
+- Human review: a Tackle-first section (nothing found, or couldn't reach), embedded pictures, console commands and lineup scenes for what play can't reach, points-of-interest labels, interiors shot in play.
+- Common knowledge: never set `transform.position` on a moving thing with a collider; hand-finished work is never re-made by a script or session (with a `hand_finished` guard).
+- Memory seeds: the three rules above.
+
 ## 0.2.0
 
 - `heavy.sh`: a nested call (a job under heavy.sh that calls heavy.sh again) runs at once instead of waiting on its own lock forever (`KIT_HEAVY_HELD`); the one-lock rule in its header.

@@ -77,6 +77,8 @@ Five files, never more:
 - `todo-human.md`: the user's own steps (store forms, payments, tax, anything only they can do), kept in one place so nothing hides in the agent todo.
 - `playtest-issues.md`: **the user's notes, theirs alone**. Never edit or commit it unasked. Triage it into a numbered `todo.md` section; cite by report id, never by line number (lines move).
 - Tick `[x]` during the week as work lands, not at the end.
+- **Box ids:** `<section>-<n>`, n counting that section's boxes from 1 (`97c-14`). The user cites boxes by these ids, so a box never moves and is never reordered once written. A box the user reopens is un-ticked **where it stands**, with a note, and the week it is queued for gets a one-line reference by id (`- [ ] 97c-14: ...`). Moving it renumbers its section and the user's ids point at the wrong boxes.
+- **Re-queue while the user reports.** When the user is going through pictures or the human review, each report (a new bug, a fix that didn't take) goes to a numbered next-week section, not into a fix on the spot. A section intro line may name what goes first ("First next week: 98-22") without being a box, so ids hold. A tool or feature they ask for in the middle (a lineup scene, a console command) is still built at once.
 - Each box says what a right result looks like.
 - Samples: `references/samples/todo.md` and its siblings.
 
@@ -111,6 +113,12 @@ The user playtests; the notes become the next todo. The loop is "RLHF in-context
 **Human review.** For each merged task: a **before/after pair** of pictures, in `docs/human-review/<Monday>.md` (the Monday of the week), with the images under `docs/human-review/<Monday>/<box>-before.jpg` and `-after.jpg` (1280 wide). Master adds the pair at merge. **Claude looks at the pair first**: a pair that shows the fix did not take goes back to the author (and is re-queued), not to the user. The user's check is the second look. Before: the report's own picture, or a shot from main before the merge. After: a shot from the same place after the merge. Camera traps: `references/unity-editor-workflow.md` section 5. Layout sample: `references/samples/docs/human-review/`.
 
 **Picture-review tier.** A fixed set of views (`tools/unity/review/views.json`: a stable name, camera, time of day, and a `look_for` list per group), shot by `python tools/unity/review/run.py [group]` through the service, then read by the `picture-reviewer` (Haiku) agent: `run.py --collect`, then the agent writes `docs/test-runs/picture-review/<stamp>.md`, marking each view **OK / LOOK / WRONG** against the group's list and against the previous run's picture. Run it **after world-changing rebuilds and before playtest builds**. LOOK and WRONG go to the author, as todo boxes.
+
+**Tackle first.** The week's human-review file opens with a section listing every box where Claude found nothing wrong, or could not show or reach the fix, tagged with its todo section, so the user spends their look there first. Pictures a section names are embedded, never left as bare file names.
+
+**When play can't reach a case.** "Couldn't reach it in play" is not an answer: add the dev-console command (start encounter X, bring boss Y back, go home) or a **lineup scene** (every encounter, every terrain asset with its collider wireframe, every sign, on pads side by side; rebuilt when its source hash changes) that puts the case in front of the camera, and shoot it there. Edit-mode **points-of-interest labels** (floating ~10 m up, click to fly there, open bug ids shown as `BUG: <id>` at their coordinates) let the user find report sites without travelling.
+
+**Exposure.** Interiors shot in edit mode come out dark and tinted (the room's lamps only light in play, and the ambient is the sky's): shoot interiors in play, at a fixed daytime hour, lights on, exposure settled. Outdoor afters wait for auto-exposure to settle too, or come out blown.
 
 ## 10. Wrap-up and the chime
 

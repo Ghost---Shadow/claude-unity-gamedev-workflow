@@ -6,7 +6,7 @@ It is **process and tooling only**. Art direction, look, set dressing, UI palett
 
 ## Status
 
-Version 0.2.0. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
+Version 0.2.1. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
 
 ## Install
 

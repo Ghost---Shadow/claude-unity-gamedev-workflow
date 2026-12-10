@@ -433,6 +433,23 @@ def serve():
     wait_ready(b, [])
     repo = repo_root(b.project)
     branch = current_branch(b.project)
+    # A branch request records the branch it left (.git/serve-home) and goes back in a finally. A run killed from outside (its
+    # `timeout`) still leaves the checkout detached: the next run goes home first (twice on 2026-12-10 the master committed onto
+    # an agent's detached commit).
+    git_dir = subprocess.run(["git", "-C", repo, "rev-parse", "--absolute-git-dir"], capture_output=True, text=True).stdout.strip()
+    home_file = os.path.join(git_dir or os.path.join(repo, ".git"), "serve-home")
+    if os.path.exists(home_file):
+        with open(home_file, encoding="utf-8") as f:
+            home = f.read().strip()
+        if not branch and home:
+            release_scene(b, [])
+            r = subprocess.run(["git", "-C", repo, "checkout", home], capture_output=True, text=True)
+            print(f"back on {home} (a past run left the checkout detached)" if r.returncode == 0
+                  else f"COULD NOT RETURN TO {home}: {r.stderr.strip()}")
+            wait_ready(b, [])
+            branch = current_branch(b.project)
+        if branch:
+            os.remove(home_file)
     held = {}
     # Requests for the checkout as it is first, then one branch at a time: each switch costs a refresh and a compile.
     reqs = []
@@ -457,6 +474,9 @@ def serve():
         switched = False
         if key and key != branch:
             log0 = []
+            if branch:
+                with open(home_file, "w", encoding="utf-8") as f:
+                    f.write(branch)
             err = release_scene(b, log0) or switch(repo, key, log0)
             if err is None and not wait_ready(b, log0):
                 err = "the editor didn't finish compiling the branch"
@@ -472,13 +492,17 @@ def serve():
             switched = True
             for line in log0:
                 print(line)
-        for name, req in groups[key]:
-            serve_one(b, queue, done, name, req, held)
-        if switched:
-            release_scene(b, [])
-            back = subprocess.run(["git", "-C", repo, "checkout", branch], capture_output=True, text=True)
-            print(f"back on {branch}" if back.returncode == 0 else f"COULD NOT RETURN TO {branch}: {back.stderr.strip()}")
-            wait_ready(b, [])
+        try:
+            for name, req in groups[key]:
+                serve_one(b, queue, done, name, req, held)
+        finally:
+            if switched:
+                release_scene(b, [])
+                back = subprocess.run(["git", "-C", repo, "checkout", branch], capture_output=True, text=True)
+                if back.returncode == 0 and os.path.exists(home_file):
+                    os.remove(home_file)
+                print(f"back on {branch}" if back.returncode == 0 else f"COULD NOT RETURN TO {branch}: {back.stderr.strip()}")
+                wait_ready(b, [])
     for rid, why in held.items():
         p = os.path.join(queue, rid + ".json")
         with open(p, encoding="utf-8") as f:

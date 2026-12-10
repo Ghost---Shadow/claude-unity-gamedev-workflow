@@ -35,6 +35,7 @@
 - `compile_check.py` can die of memory while a batch Unity holds several GB: wait for it, do not retry in a loop.
 
 ### Unity and C#
+- **Never set `transform.position` (or `rotation`) on a moving thing with a collider** (an enemy, a boss, a pushed prop, a perched bird). It teleports past walls, skips contacts, and a sweep cast that starts inside a collider misses it. Move it with a `CharacterController.Move`, or a kinematic `Rigidbody.MovePosition`/`MoveRotation` in `FixedUpdate`. Spawning and editor placement are the only exceptions. A test that scans the sources for position writes on collider-carrying movers keeps it out.
 - **Check the editor version's C# language rules.** In C# 14, `field` is a keyword inside property accessors: never name a local `field`. Newer editors also drop things (a CPU lightmapper, a package): read the release notes before a bake or an upgrade.
 - `GetInstanceID` / `EditorUtility.InstanceIDToObject(int)` are errors in recent editors: key dictionaries by the object itself, or its entity id.
 - Never `??`, `?.` or `??=` on a Unity object: a missing component in the editor is a fake null that `==` calls null and `??` keeps. A test that scans the sources for it keeps it out.
@@ -65,6 +66,7 @@
 - An asset that waits on a rebuild: where it is text (a prefab's field), edit it by hand if safe, and list in the report what waits.
 
 ### Models and animation (Blender or another DCC tool)
+- **Hand-finished work is the user's.** A clip, pose, model or texture the user posed or finished by hand is never re-made, re-keyed, copied over or "fixed" by a script or a session, even one that generated its first pass. If it looks wrong, write it into the todo with a picture for the user. Mark such data (a custom property such as `hand_finished` on the action or object) and make the generating scripts refuse to write over it; check `git log` on the file for a user-finished commit before touching it.
 - Measure with a factory-startup Blender run (no Unity hook needed). A script that saves into `Assets` sets `save_version = 0`, so no `.blend1` backup is left for Unity to import.
 - A .blend action with any F-curve on a bone the rig lacks is dropped whole by Blender's FBX exporter, so Unity loses the clip silently. After a re-rig, remove the dead curves. In doubt about the export, read the exporter itself (`io_scene_fbx/export_fbx_bin.py`: `fbx_animations`, `save_single`).
 - Editing a model's mesh leaves its generated LOD copies stale: rerun the LOD tool with its redo flag.

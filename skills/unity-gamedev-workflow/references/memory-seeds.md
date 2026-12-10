@@ -157,6 +157,9 @@ metadata:
 - `todo-human.md`: steps only the user can do (store agreements, payments, tax/ID/bank, art they must approve).
 - `playtest-issues.md` is the user's own list. Triage it into a numbered `todo.md` section. Never edit or commit it unless they ask.
 - Cite a note by its report id, never by line number (lines move around). If it has no id, quote the note.
+- Box ids are `<section>-<n>`: never move or reorder a box the user may cite. Reopen it in place and reference it by id from the week it is queued for.
+- While the user reports (reviewing pictures), re-queue each report into next week's section instead of fixing it at once; tools and features they ask for meanwhile are still built.
+- Never re-make, re-key or copy over work the user finished by hand (a clip, a pose, a model); put the problem in the todo with a picture.
 - Two notes that disagree: the later one wins; say so in the box.
 - Keep `todo.md` current as you go. A Watch line on a box is a predicted playtest note (see the playtest ritual).
 ```
