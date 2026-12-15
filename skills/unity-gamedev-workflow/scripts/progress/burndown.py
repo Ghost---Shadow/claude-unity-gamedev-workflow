@@ -12,7 +12,7 @@ The ETA: from today, each working day (KIT_WORK_DAY; other days worked are overt
 (boxes built on working days per working day, over the last PACE_DAYS days; a day that closes many times the usual day's boxes
 is bookkeeping, a move between files, and is left out), and every day adds the projected notes for its week times boxes per note
 (how many boxes the newest "Playtest" section of todo.md and todo-later.md made from the notes in playtest-issues.md as it
-stood when that section was written). The day the open count reaches 0 is the ETA; none if it never does within two years.
+stood when that section was written, the section's boxes too: as first written, before ticked ones moved to todo-done.md). The day the open count reaches 0 is the ETA; none if it never does within two years.
 
     python tools/progress/burndown.py            writes docs/progress/burndown.png, playtest-notes.png and the README section
     python tools/progress/burndown.py --print    the numbers only
@@ -177,6 +177,14 @@ def boxes_per_note():
         if first:
             try:
                 issues = git("show", first[0] + ":playtest-issues.md")
+            except Exception:
+                pass
+            # The boxes too, as the section was written: ticked boxes later move to todo-done.md, which would shrink it.
+            try:
+                then = git("show", first[0] + ":todo.md")
+                tm = next((x for x in re.finditer(r"^## (\d+)\. Playtest (\d+)[^\n]*$", then, re.M) if x.group(0) == m.group(0)), None)
+                if tm:
+                    todo, m = then, tm
             except Exception:
                 pass
     notes = sum(1 for l in issues.splitlines() if NOTE.match(l))
