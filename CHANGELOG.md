@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Human review: one file per day (`<date>.md`, the day the task merged), not per week; every fix gets its pair, play-only ones shot in play on a copy of the saves.
+- Agents: at most two builders running at once; pause extras and resume them as slots free.
+
 ## 0.2.1
 
 - `serve.py` always goes back to the branch it left: it records it in `.git/serve-home` and returns in a `finally`; a run killed from outside is put right by the next run.

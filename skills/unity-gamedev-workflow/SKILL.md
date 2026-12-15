@@ -51,7 +51,7 @@ Do these in order; each takes minutes. Steps marked (editor) need the Unity edit
 - **Agents:** top-tier model only after the mid-tier fails; the fast model for mechanical and play work; pass `model` on every Agent call. Brief = read the common-knowledge file, then the area's knowledge file, then ticket N; only the delta in the prompt. The third send-back of the same work goes to the top model at high effort with every earlier attempt in the brief. A wrong result is re-queued, never just noted.
 - **Worktrees:** one per agent; never run Unity in one; `python tools/process/worktrees.py --clean --keep <ids>` after every merge.
 - **Git:** commit on `main` when done and checked, always push, stage exact paths (never `-a`, `-A`, `.`), never LFS, only reusable scripts in `tools/`.
-- **Pictures:** read each shot full size, one at a time; edit-mode only; every merged task gets a before/after pair in `docs/human-review/<Monday>.md`; a pair that shows the fix did not take goes back to its author.
+- **Pictures:** read each shot full size, one at a time; edit-mode only; every merged task, play-only ones included (shot in play on a copy of the saves), gets a before/after pair in `docs/human-review/<date>.md`; a pair that shows the fix did not take goes back to its author.
 - **Tests:** EditMode of plain logic first; PlayMode in the smallest scene; full runs overnight or on request; a fix for something asked before gets a test that fails if it comes back.
 - **Todo:** `todo.md` holds only what is next; no feature the user did not name goes in, not even as "Decide".
 - **Estimates:** as a fraction of the 5-hour usage limit, never in days.

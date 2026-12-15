@@ -2,7 +2,7 @@
 
 # Human review: week of YYYY-MM-DD
 
-*Sample from the unity-gamedev-workflow kit: adapt to your project. Copy this file to the week's Monday (for example `<year>-<month>-<day>.md`), replace the placeholders, delete this note and the two example sections once real ones exist.*
+*Sample from the unity-gamedev-workflow kit: adapt to your project. Copy this file to the day's date (for example `<year>-<month>-<day>.md`), replace the placeholders, delete this note and the two example sections once real ones exist.*
 
 Playtest NN's fixes (todo section NN). See [README](README.md) for how this works.
 

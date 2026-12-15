@@ -667,7 +667,7 @@ The user said bugs should be verified fixed with photos, through the Unity agent
 ```markdown
 ---
 name: human-review-pairs
-description: "docs/human-review/<Monday>.md: one markdown per week, a before/after picture pair per finished task, added by master the moment the task merges. Claude checks each pair first and sends failures back."
+description: "docs/human-review/<date>.md: one markdown per day, a before/after picture pair per finished task, added by master the moment the task merges. Claude checks each pair first and sends failures back."
 metadata:
   type: feedback
 ---
@@ -677,7 +677,7 @@ The user asked for a human-review section in the docs: one markdown per week whe
 **Why:** the user wants to scan the week's changes by eye instead of playing to find them. Fixes that "didn't take" kept coming back as playtest notes.
 
 **How to apply:**
-- File: `docs/human-review/YYYY-MM-DD.md` named for the week's Monday; pictures in `YYYY-MM-DD/<box-id>-before.jpg` and `-after.jpg`, about 1280 wide (full-size report pictures are too heavy to carry dozens of times a week). (sample: references/samples/docs/human-review/)
+- File: `docs/human-review/YYYY-MM-DD.md` named for the day the work merged; pictures in `YYYY-MM-DD/<box-id>-before.jpg` and `-after.jpg`, about 1280 wide (full-size report pictures are too heavy to carry dozens of times a week). (sample: references/samples/docs/human-review/)
 - Master adds the section on every merge, not at week's end: the todo box (number and the user's words), what changed in one or two lines, the commit, the pair side by side.
 - **Before** = the playtest report's own picture, or a service shot from main before merging. **After** = a service shot from the same place and angle after the merge (`request.py shot x,y,z,yaw,pitch`), or a lineup for a model.
 - Read both. If the fix is not visible or something new is wrong, send it back (see send-backs-and-requeue) before the section is added.
