@@ -10,7 +10,7 @@
 - **On hold, waiting or parked:** `todo-later.md`.
 - **For a human:** `todo-human.md`.
 - **Waiting for triage:** `playtest-issues.md` (the user's own notes; never edited by agents).
-- **Before reporting to master:** `docs/process/agent-exit-checklist.md`
+- **Before reporting to master:** `docs/process/checklists/agent-wrap-up.md`
 
 Keep todo thin. It is not for writing reports.
 

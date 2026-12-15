@@ -2,7 +2,7 @@
 
 # Builder brief
 
-*Every builder agent reads this whole file first, then `docs/agents/common-knowledge-and-mistakes.md` (what every area has learnt: the worktree's shell, the engine's traps, tests) and its own area's `docs/agents/<area>/knowledge.md`. The coordinator (the main session) merges, runs Unity and the whole test suites, keeps the todo files, and makes the builds.*
+*Every builder agent reads `docs/agents/common-knowledge-and-mistakes.md` first (its first section, the rules every agent follows, then what every area has learnt: the worktree's shell, the engine's traps, tests), then this whole file, then its own area's `docs/agents/<area>/knowledge.md`. The agent-start hook (`tools/hooks/checklists.py agent-start`) names all three, taking the area from the name the main session gave you (`<area>: <task>`), so your brief opens with the ticket and adds only what is particular to it. The coordinator (the main session) merges, runs Unity and the whole test suites, keeps the todo files, and makes the builds.*
 
 The user sets the order of work (for example: the priority list first, then bugs and tweaks, then everything else). The priority list is the first numbered section of `todo.md`.
 
@@ -18,7 +18,8 @@ The user sets the order of work (for example: the priority list first, then bugs
 - You are in your own git worktree, on your own branch. Commit there as you go (a box or two per commit), staging exact paths (never `git commit -a`, never `git add -A`). Every message ends with the attribution line your tooling gives you. Leave nothing uncommitted.
 - Do not edit `todo.md`, `todo-done.md`, `todo-later.md`, `todo-human.md` or `playtest-issues.md`: the coordinator keeps them. Never commit the IDE's solution file, auto-generated project files or test-scene leftovers.
 - Other builders commit to main at the same time. **Stay inside the files your task gives you.** If you must touch a shared file (a big one many areas edit, such as a text table or a central registry), keep the change small and say so in your report.
-- Find code with `docs/generated/onboarding.md` (each script's `// Purpose:` line) and `docs/generated/code-index.md`. Every new .cs file starts with a `// Purpose:` line of at most 140 characters, and gets a `.meta` file (copy the format of a neighbour's, with a new random 32-hex GUID).
+- Find code by **grepping** `docs/generated/onboarding.md` (each script's `// Purpose:` line) and `docs/generated/code-index.md` for your words (`grep -i <word> docs/generated/onboarding.md`); read either whole only as a last resort, never as a matter of course. Every new .cs file starts with a `// Purpose:` line of at most 140 characters, and gets a `.meta` file (copy the format of a neighbour's, with a new random 32-hex GUID).
+- **The rules every agent follows** (no direct control, queue shots and tests with `request.py` for the unity-agent, never `-batchmode`, play only on the copy of the saves, the heavy lock, the editor left as found, commits) are the first section of `docs/agents/common-knowledge-and-mistakes.md`; they hold for you too.
 - **Do not start Unity, the game, or a Unity test run.** The machine's memory and disk carry one heavy job at a time, and the open editor is the coordinator's. Blender in the background is fine (CPU only), one at a time, with `timeout`. Put `timeout` on every command.
 - Compile before each commit with `tools/unity/compile_check.py` (its usual flags: tests and warnings). It must END with `COMPILE OK`, with no warnings in your own assets. It can exit 0 even on failure: read the last line.
 - **Tests:** put a fix's logic in a plain function an EditMode test can call, and write that test (`Assets/Tests/EditMode/`, class-level `[Timeout(60000)]`). Never a test that loads the whole main scene. A PlayMode test only in a small scene, and only if the engine is truly needed.
@@ -32,9 +33,11 @@ Name each one `<your-area>: <task>` (its `description`), for example `scene-baki
 Write (or add to) `docs/agents/<your-area>/knowledge.md`, `<your-area>` being the name in your task. Cover what you learnt that the next agent in this area would want: where things live, traps you hit, how to check your work, what is left. Plain sentences and short lists. If your task names an earlier agent's knowledge file, read it first and add to it. Commit it with your last commit. Reason: an agent's knowledge dies with it unless it is on disk before it is stopped.
 
 ## Your onboarding critique (before your report)
-Write `docs/onboarding-critiques/<your-area>-<date>.md`: where this brief, `docs/generated/onboarding.md`, the knowledge files, `docs/generated/code-index.md` or the tools failed you or cost you time. One line each: what you looked for, where you expected it, where it was (or that it was not anywhere), and what would have saved the time. Nothing went wrong? Write that, in one line. The coordinator triages the folder now and then: onboarding points go to the agents' knowledge, game issues to the todo, tool and refactoring asks to `docs/refactoring-opportunities`, and the files are deleted; the folder and this step stay.
+Write `docs/onboarding-critiques/<your-area>-<date>.md`: where this brief, `docs/generated/onboarding.md`, the knowledge files, `docs/generated/code-index.md` or the tools failed you or cost you time. One line each: what you looked for, where you expected it, where it was (or that it was not anywhere), and what would have saved the time. Nothing went wrong? Write that, in one line. The coordinator triages the folder at each week start (`docs/process/checklists/week-start.md`): onboarding points go to the agents' knowledge, game issues to the todo, tool and refactoring asks to `docs/refactoring-opportunities`, and the files are deleted; the folder and this step stay.
 
 ## Your report (your final message)
+The hook shows you `docs/process/checklists/agent-wrap-up.md` the first time you try to finish: answer each question in your report (yes, or no and why), and write the whole report again, since only your last message reaches the coordinator.
+
 For each box: **built**, **partly** or **skipped**, a line on how, the tests that cover it, "needs a picture: <what, from where>" and "needs a rebuild" where they apply. Then your branch and the commit hashes. Keep it short.
 
 ## No chime

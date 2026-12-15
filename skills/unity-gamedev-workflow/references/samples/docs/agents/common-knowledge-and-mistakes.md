@@ -2,9 +2,35 @@
 
 # Common knowledge and mistakes (every builder)
 
-**Your start: read this file, then `docs/agents/<your-area>/knowledge.md`, then pick up your ticket in `todo.md`.** How to work, commit, test, picture and report is `docs/agents/builder-brief.md`: read it next, before building. Questions for the user: put them in your report (or send a message to the main session); the main session asks the user and answers you. Do not stop to wait: take the sensible default, say so, and go on.
+**Your start: read this file (its first section, the rules every agent follows, first), then `docs/agents/builder-brief.md`, then `docs/agents/<your-area>/knowledge.md`, then pick up your ticket.** The agent-start hook (`tools/hooks/checklists.py agent-start`) names these three and hands you the rules, so a brief only gives the ticket, in the user's own words, and what is particular to it. Questions for the user: put them in your report (or send a message to the main session); the main session asks the user and answers you. Do not stop to wait: take the sensible default, say so, and go on.
 
 *Read with `builder-brief.md`. What several agents' knowledge files had in common, and the onboarding critiques' points no single area owns. An area's own facts stay in `docs/agents/<area>/knowledge.md`. One line per lesson, with its reason. Add a line each time an agent is sent back for the same cause twice. Replace the `<...>` placeholders with your project's own names (this kit's own lessons are kept as they are).*
+
+## Rules for every agent
+
+The standing rules, for every agent and every brief. A brief doesn't repeat them; it names this file, and the agent-start hook injects this section. A new rule for every agent goes here (not into one brief, and not into private memory). Edit this list to your project: each line is a mistake somebody made.
+
+- **No direct control, ever.** No computer-use tools (screenshots of the screen, clicks, keys, `request_access`), and no driving the user's mouse, keyboard or windows any other way. The editor only through its bridge (`tools/unity/request.py`, `editor_tests.py`, the bridge CLI), the game only through its agent bridge if it has one. If something is stuck (a frozen play mode, a dialog), stop and say so in your report or by `SendMessage` to the main session; never look at or touch the screen to find out.
+- **Shots and tests are queued** with `tools/unity/request.py` (`shot ...`, `tests "A;B"`); **the unity-agent serves them**. A builder never runs `serve.py`; tell the main session the request ids.
+- **Never Unity from the command line** (`-batchmode`) for shots or tests while the editor is the user's: screenshots and tests go through the open editor only.
+- **Play mode only on the copy of the saves** (the stamp `Kit.AgentEvalAt`, or your own switch, checked first), only for the short check itself, then off. Never write the user's save. Lock reloads (`EditorApplication.LockReloadAssemblies`) for a play check, since another agent's edits can recompile under you, and unlock after.
+- **The editor is shared:** one heavy job at a time through `tools/heavy.sh`; wait for the lock, never kill another holder's process or delete its lock while it lives. Hold the lock and play mode only for the step itself; read code and write in edit mode, outside the lock. **The queue can be long** (it waits for `KIT_HEAVY_MIN_FREE_MB` of free memory before it takes the lock): plan every probe into ONE script run under a single hold (`bash tools/heavy.sh bash <script>`) instead of one `heavy.sh` call per run; build baseline and variant binaries first (a build needs no lock); start it with `run_in_background` and write code meanwhile; never put a `timeout` under 15 minutes on `heavy.sh` (it kills the waiter silently and leaves a stale lock). It runs whatever the tree holds when its turn comes, so run an offline snapshot from a `git archive` copy: edits made while it waits would leak into the "before" run.
+- **Leave the editor as you found it:** play off, the main scene open and not dirty, no temporary objects, no forced game-view size, timescale 1, any god mode off. Never `git checkout` a scene the editor has open.
+- **Never write `transform.position` on a moving thing with a collider** (a character controller or a kinematic Rigidbody instead).
+- **The user's hand-finished work** (a clip, pose, model or texture the user finished by hand, or any a commit says they did) is never re-made, re-keyed or copied over ([below](#models-and-animation-blender-or-another-dcc-tool)).
+- **Every shell call has a timeout** (background jobs under `timeout --kill-after`, nothing reading stdin unguarded), and nothing that your machine is known to hang on (list those here).
+- **Never close, restart or kill the user's editor,** nor a game executable running without its agent flag (restarting the editor is the main session's call). Stop every headless copy you start; no windowed copy while the user is at the computer. Never enter play while the unity-agent is serving a request.
+- **The user's own steps stay theirs:** store and legal agreements, payments, tax, ID or bank data.
+- **Words and secrets:** the project's banned words and tone are in `docs/art-and-taste.md`; no keys in code; the user's name nowhere in the game; never print an API key or the bridge's token.
+- **Each new `.cs`** starts with a `// Purpose:` line (the text after the prefix at most 140 characters) and has its `.meta`.
+- **Never capture the whole screen.**
+- **Commits:** exact paths only (never `git add -A` or `commit -a`), the Co-Authored-By line, push; no LFS. Touch only your ticket's files; never revert, stash, reset or check out what someone else changed.
+- **No chime:** never play the done chime or any sound; only the main session chimes, by its own hook.
+- **Don't spawn agents** unless the brief says so (they count against the two builders).
+- **The main session's messages mid-run take effect at once** (a rule change, "leave play now"); say in your report that you followed them.
+- **Say plainly what didn't work and what you didn't check** (a test not seen failing on the old code, a view you couldn't shoot); never report a guess as found.
+- **A broken area goes to its owner** (its agent or transcript) for questioning, not bisected; failures go back to whoever wrote the code.
+- **Checklists:** at your start and wrap-up, go down `docs/process/checklists/agent-start.md`, `editor-and-play.md` and `agent-wrap-up.md` (hooks show them too).
 
 ## Where things live
 *(Fill this in for your project; these are the kinds of entries that saved agents the most time.)*
