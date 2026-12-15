@@ -79,6 +79,30 @@ def get_float(key, default):
         return float(default)
 
 
+_DAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+
+
+def work_days(default="monday"):
+    """The user's working days as weekday numbers (Monday = 0), from KIT_WORK_DAY: one or more day names ("tuesday", "tue,wed")
+    or numbers (0-6, Monday = 0), comma-separated. "none" or "off" is no day. Unreadable values fall back to the default. The week-start
+    checklist is shown on the first of these days, and the burn-down counts only these days as working days (others are overtime)."""
+    raw = get("KIT_WORK_DAY", default) or default
+    if raw.strip().lower() in ("none", "off", "no"):
+        return ()
+    days = []
+    for part in raw.replace(";", ",").split(","):
+        part = part.strip().lower()
+        if not part:
+            continue
+        if part.isdigit() and 0 <= int(part) <= 6:
+            days.append(int(part))
+        elif part[:3] in _DAYS:
+            days.append(_DAYS[part[:3]])
+    if not days:  # unreadable: the default's own days
+        days = [_DAYS[d.strip().lower()[:3]] for d in default.split(",") if d.strip().lower()[:3] in _DAYS]
+    return tuple(sorted(set(days)))
+
+
 def config_path():
     _file_values()
     return _CACHE.get("path")

@@ -13,7 +13,7 @@ Compile-check what you copy (`python -m py_compile`, `bash -n`) before relying o
 
 | Path | What it does | Run |
 |---|---|---|
-| `kitconfig.py` | Every setting: environment, then `kit.config.json`, then the default; `get`, `get_int`, `get_list`, `find_unity_project`, `blender_exe`, `code_root`. | `python kitconfig.py show` |
+| `kitconfig.py` | Every setting: environment, then `kit.config.json`, then the default; `get`, `get_int`, `get_list`, `find_unity_project`, `blender_exe`, `code_root`, `work_days` (`KIT_WORK_DAY`). | `python kitconfig.py show` |
 | `heavy.sh` | One heavy job at a time, machine-wide: wait for free RAM, then the lock (its holder's pid is kept; a dead holder's lock is taken over, a live one's never); waits as long as it takes. | `bash heavy.sh <cmd...>`, `--status` |
 | `unity/request.py` | Async request writer for the Unity service: `shot` (a named view, from `KIT_VIEWS`, or `x,y,z,yaw,pitch`), `lineup`, `tests`, `status`, `list`. | `python request.py shot --time noon -- <view>` |
 | `unity/service/serve.py` | The runner a unity-agent loops: serves the queue through the open editor; checks other branches out detached; stamps every eval so game code can tell an agent's play from the user's (`KIT_AGENT_STAMP_KEY`). | `python serve.py` |
@@ -57,9 +57,11 @@ Compile-check what you copy (`python -m py_compile`, `bash -n`) before relying o
 | Path | What it does | Run |
 |---|---|---|
 | `process/worktrees.py` | Lists agent worktrees (merged into `--main` or not, uncommitted, free disk); `--clean` removes merged ones; exits 1 past the limit. | `python worktrees.py [--clean --keep id]` |
-| `hooks/agent_exit_checklist.py` | SubagentStop hook: holds a builder back once with the exit checklist. | `hooks.SubagentStop` in `.claude/settings.json` |
+| `hooks/agent_exit_checklist.py` | SubagentStop hook: holds a builder back once with `docs/process/checklists/agent-wrap-up.md` (every item a yes/no question; the old agent exit checklist) and leaves a marker for the cleanup list. | `hooks.SubagentStop` in `.claude/settings.json` |
+| `hooks/checklists.py` | Hooks that show the matching checklist at its moment: `session` (the coordinator's index, session-start, week-start on `KIT_WORK_DAY`), `spawn`, `agent-start` (the three docs to read and the rules for every agent), `bash` (commit, merge, shots), `prompt` (a report), `cleanup`. Only adds context; every failure swallowed, exit 0. | `hooks.SessionStart`, `PreToolUse` (Agent, Bash), `SubagentStart`, `UserPromptSubmit`, `PostToolUse` (sample: `references/samples/claude/settings.hooks.json`) |
 | `hooks/chime_when_idle.py` | Stop hook: a chime only when nothing is running; `--now` before a question. Needs `ffplay` and your own sound file. | `Stop` and `PreToolUse` hooks |
 | `hooks/pre_commit_gate.sh` | Git pre-commit: refuses a commit of a rebuilt generated file (a scene, a baked asset) that no review has looked at since, or whose review still has a WRONG row (`KIT_GATED_FILE`, `KIT_REVIEW_DIR`, `KIT_LANDMARK_CHECK`). | `sh tools/hooks/pre_commit_gate.sh` from `.git/hooks/pre-commit` |
+| `progress/burndown.py` | Burn-down of `todo.md` / `todo-later.md` / `todo-done.md` from git history, playtest notes per week with a moving average (`KIT_BURNDOWN_WINDOW`), ETA counting only `KIT_WORK_DAY`; boxes per note from `playtest-issues.md` as it stood when the section was written; embeds the charts in the README. Needs matplotlib (`--print` does not). Run at week start and wrap-up. | `python burndown.py [--print]` |
 | `process/drive_upload.py` | Resumable upload of one file to Google Drive with gcloud's application-default sign-in; never prints the token. | `python drive_upload.py <path> <quota-project>` |
 | `textures/fetch_ambientcg.py` | Downloads CC0 material sets from ambientCG and prints a texture-ledger line each (source, size, SHA-256, date). Run with `python -I`. | `python -I fetch_ambientcg.py outdir AssetId` |
 | `audio/lead_silence.py` | Lists the clips with the most silence before they start (a sound that plays late). Needs numpy and ffmpeg. | `python lead_silence.py folder [n]` |

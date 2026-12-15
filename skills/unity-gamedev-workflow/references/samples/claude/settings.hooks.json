@@ -21,6 +21,27 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/checklists.py\" spawn",
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=$(cat); case \"$d\" in *commit*|*merge*|*request.py*shot*) printf '%s' \"$d\" | python \"$CLAUDE_PROJECT_DIR/tools/hooks/checklists.py\" bash ;; esac; true",
+            "timeout": 20,
+            "shell": "bash"
+          }
+        ]
       }
     ],
     "SubagentStop": [
@@ -30,6 +51,52 @@
             "type": "command",
             "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/agent_exit_checklist.py\"",
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/checklists.py\" session",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/checklists.py\" agent-start",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/checklists.py\" prompt",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for f in \"$CLAUDE_PROJECT_DIR\"/.claude/hook-state/cleanup-*; do [ -e \"$f\" ] && exec python \"$CLAUDE_PROJECT_DIR/tools/hooks/checklists.py\" cleanup; break; done; true",
+            "timeout": 20,
+            "shell": "bash"
           }
         ]
       }
