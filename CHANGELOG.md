@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+Folds the process changes of one working day of the source project into the kit.
+
+- **Checklists:** `references/samples/docs/process/checklists/` holds one file per moment (README index; week-start, session-start, spawn-agent, agent-start, editor-and-play, agent-wrap-up, cleanup-after-agent, before-screenshot, after-screenshot, merge, main-rebuild, commit, user-reports, session-wrap-up, week-wrap-up). Every item is a yes/no question: yes is good, a no is put right first. The old `agent-exit-checklist.md` sample is merged into `agent-wrap-up.md` and removed; `KIT_CHECKLIST_FILE` now defaults to `docs/process/checklists/agent-wrap-up.md`.
+- **Hooks:** `scripts/hooks/checklists.py` (modes `session`, `spawn`, `agent-start`, `bash`, `prompt`, `cleanup`) shows the matching checklist at its moment; `agent_exit_checklist.py` now shows agent-wrap-up and leaves a marker for the cleanup list. The sample `settings.hooks.json` wires them all (the Bash hook reads stdin with `d=$(cat)`, since `$(</dev/stdin)` is empty in a Windows hook, and both shell hooks carry `"shell": "bash"`). Every failure is swallowed, exit 0. New settings `KIT_WORK_DAY` (default `monday`; `kitconfig.work_days()`), `KIT_CHECKLISTS_DIR`, `KIT_COORDINATOR_DIR`.
+- **Rules for every agent:** the sample common-knowledge now starts with a "Rules for every agent" section (no direct control, queue shots and tests, no `-batchmode`, the copy of the saves, the heavy lock, leave the editor as found, timeouts, the user's own steps, commits, no spawning, say what didn't work); the agent-start hook injects it.
+- **Briefs and models:** the agent-start hook names the three docs (common-knowledge, builder brief, the area's knowledge from the agent's `<area>: <task>` name, noted by the spawn hook), so a brief opens with the ticket in the user's words and adds only what is particular. Escalation spelt out: first try Sonnet, sent back once Sonnet again, sent back twice Opus at high effort; no model version numbers. Agents find code by grepping the generated onboarding map and code index.
+- **No private memory:** `references/memory-seeds.md` is now `references/coordinator-seeds.md`, and `install.py --seeds` writes the seeds into `<repo>/docs/process/coordinator/` with a `README.md` index (the SessionStart hook shows it) instead of a memory folder; an old `--seeds <folder>` still works, the folder is ignored. New seeds `rules-go-into-the-process` and `week-rituals`.
+- **Week rituals:** week start triages the onboarding critiques (onboarding points into `docs/agents`, game issues into the week's todo, tool asks into `docs/refactoring-opportunities/`, triaged files deleted) and regenerates the burn-down; week wrap-up regenerates it again. New `scripts/progress/burndown.py` (todo-file burn-down, playtest notes per week with a moving average of the last `KIT_BURNDOWN_WINDOW` points, ETA on `KIT_WORK_DAY`; boxes per note counted from `playtest-issues.md` as it stood when the playtest's section was written).
+- **After a world rebuild**, find the subject in today's world (a raycast, the terrain's paint, the object by name) before queueing the after shot.
+
 ## 0.2.2
 
 - Human review: one file per day (`<date>.md`, the day the task merged), not per week; every fix gets its pair, play-only ones shot in play on a copy of the saves.

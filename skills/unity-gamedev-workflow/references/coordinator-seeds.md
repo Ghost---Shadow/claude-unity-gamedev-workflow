@@ -1,13 +1,15 @@
-# Memory seeds
+# Coordinator seeds
 
-Working preferences distilled from a long Unity project and rewritten so they hold for any game. Each seed is a ready memory file. A fresh project starts with none of these, so the user would otherwise have to say them all again. Install them once.
+Working preferences distilled from a long Unity project and rewritten so they hold for any game. Each seed is a ready note for the **coordinator** (the main session): how the user wants Claude to work and talk with them, their schedule and capacity, how agents are sent out, how git and the editor are used. A fresh project starts with none of these, so the user would otherwise have to say them all again. Install them once.
+
+**They live in the repo, not in Claude's private memory** (`docs/process/coordinator/`, one file per topic, `README.md` the index that the SessionStart hook shows every session). Reason: the process must be visible to the agents, to other sessions on the same repo and to the user, who can read, correct and version it. A rule kept in private memory is invisible to all of them, and is lost with the machine. A new standing rule from the user goes into the matching checklist (`docs/process/checklists/`), into `docs/agents/common-knowledge-and-mistakes.md` if every agent needs it (or an area's `knowledge.md`), and only otherwise into a file here; never into private memory.
 
 ## How to install
-1. Find the project's Claude Code memory folder: `~/.claude/projects/<project-path>/memory/` (run `/memory` to see the exact folder). It appears after the first session in the project; create it if missing.
-2. Save each block below as `<name>.md` in that folder (the block is the whole file, frontmatter included).
-3. Add one line per seed to that folder's `MEMORY.md`. The ready index is at the end of this file.
-4. Seeds marked **(conditional)** only apply if their condition holds. Seeds marked **(ask once)** or **(optional)** hold a fact about the user's life or taste that may differ: confirm it in one short message, then fix the file.
-5. Every seed is a rule that came from repeated corrections. If the new user disagrees with one, change the file; the user's word beats the seed.
+1. Run `python tools/install.py <repo-root> --seeds` (or `python <skill>/scripts/install.py <repo-root> --seeds`). It writes each block below as `<repo>/docs/process/coordinator/<name>.md` (the front matter becomes a title and an italic description) and the index as `docs/process/coordinator/README.md`. It never overwrites a file; if a README exists it prints the index lines for you to merge. (An old call `--seeds <memory-folder>` still works: the folder is ignored, with a note.) By hand: save each block's body in that folder and add its index line to the README.
+2. Commit them. The `session` hook (`tools/hooks/checklists.py session`) shows the README at every session start.
+3. Seeds marked **(conditional)** only apply if their condition holds. Seeds marked **(ask once)** or **(optional)** hold a fact about the user's life or taste that may differ: confirm it in one short message, then fix the file.
+4. Every seed is a rule that came from repeated corrections. If the new user disagrees with one, change the file; the user's word beats the seed.
+5. Several seeds have a twin in a checklist (`agents-model-tiers` and `send-backs-and-requeue` in `spawn-agent.md`, `agent-brief-is-the-delta` in the agent-start hook, `agent-knowledge-and-critiques` in `agent-wrap-up.md` and `week-start.md`, `todo-layout` in `week-start.md` and `user-reports.md`). The seed keeps the Why; the checklist is what is gone down at the moment. Keep them in step: when one changes, change both.
 
 Art direction, look, design taste, tone and what players tend to ask for are deliberately NOT seeds: they belong to the one game. Fill in `art-and-taste.template.md` for those.
 
@@ -16,6 +18,42 @@ Every seed has **Why** and **How to apply**. If the Why was not stated by the us
 ---
 
 ## How to work with the user
+
+### rules-go-into-the-process
+```markdown
+---
+name: rules-go-into-the-process
+description: "A new standing rule from the user goes into the repo's process (a checklist, common-knowledge, an area's knowledge file, or docs/process/coordinator/), never into Claude's private memory."
+metadata:
+  type: feedback
+---
+
+The user asked, after a long project, that the master session's private memory be emptied into the process itself ("start emptying the memory and move all the information to the process itself"): its notes were read only by one session, and the rules in it were invisible to the agents that needed them.
+
+**Why:** private memory is read by one session on one machine. The process (checklists, common-knowledge, knowledge files, this folder) is read by every agent and every other session, shown by hooks at the moment it matters, correctable by the user, and versioned with the code.
+
+**How to apply:**
+- When the user gives a rule ("from now on...", "never...", "always..."): write it down before acting on it. A rule agents must follow goes into `docs/agents/common-knowledge-and-mistakes.md` ("Rules for every agent") or an area's `knowledge.md`; a rule for a moment (a merge, a spawn, a commit, a week start) into that checklist as a yes/no question; a fact about how the user wants the main session to work into a file in `docs/process/coordinator/` and its index line.
+- Grep the checklists, `docs/agents/` and `docs/process/coordinator/` first, so it is not a duplicate (update the old line instead).
+- Keep the user's own words (and the date) next to the rule: they are the reason, and they settle later doubts.
+- Do not write to Claude's own memory folder for project rules.
+```
+
+### week-rituals
+```markdown
+---
+name: week-rituals
+description: "Week start: the week's todo section, onboarding critiques triaged, burn-down regenerated. Week wrap-up: boxes ticked or carried by reference, human review complete, burn-down regenerated again."
+metadata:
+  type: feedback
+---
+
+**Why:** the weekly rhythm is how the user reads progress; each step was missed once and then asked for.
+
+**How to apply:** go down `docs/process/checklists/week-start.md` at the first session of the week (the SessionStart hook shows it on `KIT_WORK_DAY`) and `week-wrap-up.md` at its end. In short:
+- Week start: the next numbered section in `todo.md` (priority bullets first, last week's open boxes referenced by id, none moved), usage read, estimates in usage-limit percentages, the playtest ritual if notes came in, **the onboarding critiques triaged** (every file in `docs/onboarding-critiques/` read: onboarding points into `docs/agents/`, game issues into the week's todo section, tool asks into `docs/refactoring-opportunities/`, then the triaged files deleted, never the folder or its README), **the burn-down regenerated** (`python tools/progress/burndown.py`, committed with its charts).
+- Week wrap-up: every box ticked with its note or carried by a reference line, human review complete, the burn-down regenerated again, ticked boxes moved word for word to `todo-done.md`.
+```
 
 ### dont-ask-assume-and-go
 ```markdown
@@ -126,14 +164,14 @@ metadata:
   type: user
 ---
 
-**Ask once at the start:** how many working days a week do you have on this project, and how should I read ETAs (in working days, or as a fraction of the weekly limit)? Then write the answer into this file.
+**Ask once at the start:** which day(s) of the week do you work on this project, and how should I read ETAs (in working days, or as a fraction of the weekly limit)? Then write the answer into this file and set `KIT_WORK_DAY` (`kit.config.json`: `"tuesday"`, `"tue,wed"`).
 
 **Why:** ETAs and plans must match how many days the user actually works, or every date is wrong.
 
 **How to apply:**
 - Any ETA, plan or schedule counts working days only, as the user states them now. Do not assume a five-day week.
 - Work done on other days is overtime: never count on it in an ETA.
-- If a progress script exists (a burn-down), keep the working days in one constant in it.
+- Record the working day(s) in one place, `KIT_WORK_DAY` (`kit.config.json`, e.g. `"tuesday"` or `"tue,wed"`): the week-start checklist shows on the first of them and the burn-down (`tools/progress/burndown.py`) counts only them.
 - Re-ask if the user's rhythm changes; they may state a new one at any time.
 ```
 
@@ -224,14 +262,14 @@ metadata:
   type: feedback
 ---
 
-The user's rule: dispatch every task to Sonnet, and give it to Opus only when Sonnet fails. Before that they had set tiers (Haiku for mechanical rows, Sonnet the default, Opus for design and measured hard problems, Opus at high effort only on escalation); the "Sonnet first" rule replaced the tiers for builders. (Ask once whether to keep it; the tier names are plain configuration: fast / mid / top model.)
+The user's rule: dispatch every task to Sonnet, and give it to Opus only when Sonnet fails twice. Before that they had set tiers (Haiku for mechanical rows, Sonnet the default, Opus for design and measured hard problems, Opus at high effort only on escalation); the "Sonnet first" rule replaced the tiers for builders. (Ask once whether to keep it; the tier names are plain configuration: fast / mid / top model.)
 
 **Why:** cost. The mid model does most of the work well; the top model is for what it got wrong.
 
 **How to apply:**
 - Every Agent call and workflow agent gets an explicit `model` (`sonnet` by default). Never leave it to inherit: it inherits the top model.
-- Fails = wrong result, broken tests it cannot fix, stuck, "fixed" that comes back from a playtest, or "could not find the cause". The redo or continuation goes to an Opus agent briefed with the earlier agent's report, knowledge file and branch.
-- Third send-back of the same work: the top model at high effort (see send-backs-and-requeue).
+- **The escalation, exactly:** the first try Sonnet; sent back once, Sonnet again; sent back twice (the third try), Opus at high effort (`model: opus`, effort high). Never write a model version number into a rule or a checklist: names are configuration.
+- A send-back is: a wrong result, broken tests it cannot fix, stuck, "fixed" that comes back from a playtest, or "could not find the cause". The redo goes to an agent briefed with the earlier agent's report, knowledge file and branch (see send-backs-and-requeue).
 - Haiku: playing the game through a bridge (co-op partners, scenario runs), the Unity service's runner, the picture reviewer, and mechanical work with a clear rule and a checkable result (indexes, moves, sweeps for built-but-unticked boxes, renames from an exact list, uploads). Those agent types keep their own model.
 - When an investigation turns a box into a list of mechanical edits, hand the list to Haiku.
 - Long cleanups (worktrees, doc moves) go to a Sonnet or Haiku agent, not my own turn.
@@ -246,7 +284,7 @@ metadata:
   type: feedback
 ---
 
-The user asked, after review pictures went back a second time, that a third send-back of the same work be committed to memory as the trigger to upgrade the agent to the top model at high effort. They also asked that errors always be re-queued.
+The user asked, after review pictures went back a second time, that a third send-back of the same work be written down as the trigger to upgrade the agent to the top model at high effort. They also asked that errors always be re-queued.
 
 **Why:** two attempts on the same model repeat the same blind spot. A result that is merely noted never gets fixed and comes back as a playtest note.
 
@@ -271,8 +309,9 @@ The user's ideal brief: "Read common-knowledge.md, then <agent>-knowledge.md, th
 **Why:** retyped briefs drop half the rules and drift. Agents also see the user's latest chat message as the run's request: once a joke in chat made a whole run of builders build nothing.
 
 **How to apply:**
-- Prompt = the area name, the ticket's boxes, the user's own words for them, files to stay out of if another agent holds them, any exception. Nothing else.
-- A rule that recurs goes into `docs/agents/builder-brief.md` or `common-knowledge-and-mistakes.md`, not into the next prompt.
+- Prompt = the ticket's boxes with **the user's own words** quoted at the top, the area name (the agent's name is `<area>: <task>`), files to stay out of if another agent holds them, any exception. Nothing else. The agent-start hook (`checklists.py agent-start`) names the three docs to read (common-knowledge, the builder brief, `docs/agents/<area>/knowledge.md`, the area taken from the name) and hands over the "Rules for every agent" section, so the prompt never lists them.
+- A rule that recurs goes into `docs/agents/builder-brief.md` or `common-knowledge-and-mistakes.md` (its first section, the rules for every agent), not into the next prompt.
+- Agents find code by grepping `docs/generated/onboarding.md` and `docs/generated/code-index.md` for their words; reading either whole is the last resort.
 - Put a short mandate at the top quoting what the user asked for, and saying what any recent ambiguous message meant. Check the first builder's result before trusting the rest of a run.
 - **No clock deadlines** ("committed by 17:00 today"): a deadline makes agents skip boxes as "too big for the time left". Brief on what and in what order (cheapest first), never by when.
 - Questions come back to me (report, or SendMessage to main). I ask the user. The agent does not stop to wait: it takes the sensible default and says so.
@@ -356,8 +395,8 @@ The user asked that agents dump their accumulated knowledge to disk before they 
 **How to apply:**
 - Before its report an agent writes (or adds to) `docs/agents/<area>/knowledge.md`: where things live, traps hit, how to check work, what is left. If the task names an earlier agent's file, read it first and extend it.
 - Before its report it also writes `docs/onboarding-critiques/<area>-<date>.md`: where the brief, onboarding or tools cost time, one line each (or one line saying nothing did).
-- Master triages the critiques folder now and then: onboarding points go to the knowledge files, game issues to the todo, tool asks to `docs/refactoring-opportunities/`. It deletes the triaged files, never the folder or the step.
-- A hook (SubagentStop, `tools/hooks/agent_exit_checklist.py`) shows the exit checklist the first time an agent tries to finish.
+- Master triages the critiques folder at each week start (`week-start.md`): onboarding points go to `docs/agents/` (every-agent ones into common-knowledge's rules or a checklist), game issues to the week's todo section, tool asks to `docs/refactoring-opportunities/`. It deletes the triaged files, never the folder or the step.
+- A hook (SubagentStop, `tools/hooks/agent_exit_checklist.py`) shows `docs/process/checklists/agent-wrap-up.md` (every item a yes/no question) the first time a builder tries to finish; the agent answers each in its report.
 ```
 
 ### blender-session-no-agents
@@ -415,7 +454,7 @@ metadata:
   type: feedback
 ---
 
-The user said, more than once: use the editor for screenshots, not the CLI; commit that to memory; and compile with the editor when the editor is open.
+The user said, more than once: use the editor for screenshots, not the CLI; write that into the process; and compile with the editor when the editor is open.
 
 **Why:** a `-batchmode` Unity for a picture reloads the engine and the project's RAM a second time; a separate csc/dotnet compile queues on the heavy lock and loads RAM again. On a RAM-limited machine with a slow disk both are slow and wearing.
 
@@ -762,7 +801,7 @@ metadata:
   type: feedback
 ---
 
-The user taught this as a ritual to be committed to memory: a loop in which history in context stands in for training, run in two halves.
+The user taught this as a ritual to be followed every playtest: a loop in which history in context stands in for training, run in two halves.
 
 **Why:** most real notes repeat old problems. The history predicts them, and fixing them before the playtest saves the user's play time.
 
@@ -890,21 +929,23 @@ Only if the user shares builds through a cloud-drive connector and has no sync c
 
 ## The ready index
 
-Add these lines to the new project's `MEMORY.md` (keep each under one line):
+These lines are `docs/process/coordinator/README.md`'s index (keep each under one line); `install.py --seeds` writes them there:
 
 ```markdown
+- [Rules go into the process](rules-go-into-the-process.md) — new standing rules go into checklists, common-knowledge or this folder, never private memory
+- [Week rituals](week-rituals.md) — week start (todo section, critiques triaged, burn-down) and wrap-up
 - [Don't ask, assume and go](dont-ask-assume-and-go.md) — no permission/go-ahead questions; take a default, say what was assumed; ask only money/legal/own designs
 - [Keep going](keep-going-dont-stop-for-runs.md) — never end a turn waiting on a run; go down the todo
 - [No unasked features](no-unasked-features.md) — never add features the user did not name, even as Decides
 - [Estimates in 5-hour limits](estimates-in-5-hour-limits.md) — % of the 5-hour limit plus weekly %, never "half a day"
 - [Wrap at 90%](wrap-at-90-percent.md) — at 90% 5-hour / 95% weekly: agents wrap, merge, build
-- [Working days](working-days.md) — ASK ONCE: how many working days a week; others are overtime
+- [Working days](working-days.md) — ASK ONCE: which working day(s) (KIT_WORK_DAY); others are overtime
 - [Todo layout](todo-layout.md) — todo / done / later / human files, boxes, ids not line numbers, tick as you go
 - [Git rules](git-rules.md) — main, always push, exact paths, never -a/-A, never LFS, reusable scripts only
 - [Scripting on Windows](scripting-on-windows.md) — CONDITIONAL (Windows): heredocs, CRLF, timeouts on everything, never & a batch
-- [Agent models](agents-model-tiers.md) — Sonnet first, Opus on failure, Haiku for play/mechanical; pass model
+- [Agent models](agents-model-tiers.md) — Sonnet first, Sonnet again on a send-back, Opus high on the second; Haiku for play/mechanical; pass model
 - [Send-backs](send-backs-and-requeue.md) — re-queue wrong results; 3rd send-back = top model at high effort
-- [Brief is the delta](agent-brief-is-the-delta.md) — common-knowledge, area knowledge, ticket; no deadlines
+- [Brief is the delta](agent-brief-is-the-delta.md) — the ticket in the user's words; the hook names the three docs; no deadlines
 - [Agent names](agent-names-and-labels.md) — "<area>: <task>"; short workflow labels
 - [Failures to author](failures-back-to-author.md) — SendMessage the author, reuse agents, keep worktrees till verified
 - [Worktrees](worktrees-cleanup.md) — remove once merged; worktrees.py before and after

@@ -62,7 +62,7 @@ These hold regardless of the task.
 ### Tools and the screen
 - **If the user says a tool must never run** (for example anything that enumerates printers), obey it; ask once for the reason if it is not obvious, and record it.
 - **Never capture the whole screen.** Capture a window or the editor's own render.
-- On Windows, use `bash` for scripts that need POSIX tools and PowerShell for Windows ones; do not mix quoting rules (see `scripting-on-windows` in `references/memory-seeds.md`).
+- On Windows, use `bash` for scripts that need POSIX tools and PowerShell for Windows ones; do not mix quoting rules (see `scripting-on-windows` in `references/coordinator-seeds.md`).
 - A modal dialog in the editor blocks everything: never raise one under an open scene.
 
 ### The user's own steps

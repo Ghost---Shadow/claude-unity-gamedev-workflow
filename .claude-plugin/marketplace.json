@@ -6,7 +6,8 @@
     {
       "name": "unity-gamedev-workflow",
       "source": "./",
-      "description": "Set up and run a Unity game project with Claude Code: editor bridge, async screenshot and test queue, agents and worktrees, heavy-job locking, playtest and human-review loops, memory seeds."
+      "version": "0.3.0",
+      "description": "Set up and run a Unity game project with Claude Code: editor bridge, async screenshot and test queue, agents and worktrees, heavy-job locking, playtest and human-review loops, yes/no checklists shown by hooks, coordinator notes kept in the repo."
     }
   ]
 }

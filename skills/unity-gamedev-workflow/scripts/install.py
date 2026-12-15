@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies this skill's tooling into a project. Never overwrites a file that already exists (it says "kept").
 
-    python install.py <repo-root> [--no-csharp] [--samples] [--seeds <memory-folder>]
+    python install.py <repo-root> [--no-csharp] [--samples] [--seeds]
 
   <repo-root>      your game repo (the folder that holds, or will hold, the Unity project folder and docs/)
   (always)         scripts/*  ->  <repo-root>/tools/*          (kitconfig.py, heavy.sh, unity/, index/, search/, hooks/, process/,
@@ -12,8 +12,11 @@
                    scripts/unity/csharp/Tests -> <project>/Assets/Tests/EditMode/KitTools (see scripts/unity/csharp/README.md for asmdefs)
   --samples        also copy references/samples: docs/* -> <repo-root>/docs/*, todo*.md and playtest-issues.md -> the repo root,
                    claude/*.md -> .claude/agents/, and references/art-and-taste.template.md -> docs/art-and-taste.md
-  --seeds <dir>    split references/memory-seeds.md into one file per seed inside <dir> (your Claude Code project memory folder,
-                   see /memory) and write the seed index lines to <dir>/MEMORY.seeds-index.md for you to merge into MEMORY.md
+  --seeds          split references/coordinator-seeds.md into one file per seed inside <repo-root>/docs/process/coordinator/ and write
+                   the index there as README.md (the file the SessionStart hook, tools/hooks/checklists.py session, shows every
+                   session). Since 0.3.0 the seeds are process documents in the repo, not private Claude memory files, so the
+                   agents, other sessions and the user can all read them; if README.md already exists the index lines are printed
+                   for you to merge. An old call `--seeds <memory-folder>` still works: the folder is ignored (with a note).
 
 The hooks block (references/samples/claude/settings.hooks.json) is NOT merged for you: add it to .claude/settings.json yourself.
 """
@@ -52,17 +55,36 @@ def find_project(repo):
     return kitconfig.find_unity_project(repo)
 
 
+def _front_matter(body):
+    """(name, description, rest) of a seed block: its `---` front matter turned into a title and an italic description line."""
+    lines = body
+    name, desc = "", ""
+    if lines and lines[0] == "---":
+        end = lines.index("---", 1)
+        for l in lines[1:end]:
+            if l.startswith("name:"):
+                name = l[5:].strip().strip('"')
+            elif l.startswith("description:"):
+                desc = l[12:].strip().strip('"').replace('\\"', '"')
+        lines = lines[end + 1:]
+    while lines and not lines[0].strip():
+        lines = lines[1:]
+    return name, desc, lines
+
+
 def split_seeds(out_dir):
-    lines = open(os.path.join(REFS, "memory-seeds.md"), encoding="utf-8").read().split("\n")
+    lines = open(os.path.join(REFS, "coordinator-seeds.md"), encoding="utf-8").read().split("\n")
     os.makedirs(out_dir, exist_ok=True)
     i, n, index = 0, 0, []
     while i < len(lines):
         if lines[i].startswith("### ") and i + 1 < len(lines) and lines[i + 1] == "```markdown":
-            name = lines[i][4:].strip()
+            slug = lines[i][4:].strip()
             j = i + 2
             while lines[j] != "```":
                 j += 1
-            copy_text("\n".join(lines[i + 2:j]) + "\n", os.path.join(out_dir, name + ".md"))
+            name, desc, rest = _front_matter(lines[i + 2:j])
+            text = "# %s\n\n%s\n\n%s\n" % ((name or slug).replace("-", " ").capitalize(), "*%s*" % desc if desc else "", "\n".join(rest))
+            copy_text(text.replace("\n\n\n", "\n\n"), os.path.join(out_dir, slug + ".md"))
             n += 1
             i = j
         elif lines[i].startswith("## The ready index"):
@@ -74,8 +96,19 @@ def split_seeds(out_dir):
                 j += 1
             i = j
         i += 1
-    copy_text("\n".join(index) + "\n", os.path.join(out_dir, "MEMORY.seeds-index.md"))
-    print("%d seeds written to %s; merge MEMORY.seeds-index.md into MEMORY.md" % (n, out_dir))
+    readme = os.path.join(out_dir, "README.md")
+    if os.path.exists(readme):
+        print("kept   ", readme)
+        print("merge these index lines into it:")
+        print("\n".join(index))
+    else:
+        copy_text("# The coordinator's own notes\n\n*What the main session alone needs: how the user wants Claude to work and talk with "
+                  "them, their schedule and capacity, where the project stands. The SessionStart hook shows this index every session. "
+                  "A new standing rule from the user goes into the matching checklist (`../checklists/`), into `docs/agents/"
+                  "common-knowledge-and-mistakes.md` or an area's `knowledge.md` if agents need it, else into one of the files here; "
+                  "never into private memory.*\n\n" + "\n".join(index) + "\n- [Checklists](../checklists/README.md) — one file per "
+                  "moment, every item yes/no; hooks show them\n", readme)
+    print("%d seeds written to %s" % (n, out_dir))
 
 
 def copy_text(text, dst):
@@ -121,10 +154,10 @@ def main(argv):
         copy(os.path.join(REFS, "art-and-taste.template.md"), os.path.join(repo, "docs", "art-and-taste.md"))
     if "--seeds" in args:
         k = args.index("--seeds")
-        if k + 1 >= len(args):
-            print("--seeds needs the memory folder")
-            return 2
-        split_seeds(os.path.abspath(args[k + 1]))
+        if k + 1 < len(args) and not args[k + 1].startswith("-"):
+            print("note: --seeds no longer takes a memory folder; the seeds go to %s (the process, not private memory)"
+                  % os.path.join(repo, "docs", "process", "coordinator"))
+        split_seeds(os.path.join(repo, "docs", "process", "coordinator"))
     return 0
 
 

@@ -2,7 +2,7 @@
 
 How Claude works with the user's open Unity editor: the bridge, compiling, testing, the request queue, and the picture pipeline with its traps. Learnt on a real project; the traps are real, the specifics are generalised. Paths are repo-relative unless marked `<...>`. Project-specific values (editor path, project folder, main scene, assembly prefix) are settings (`UNITY_EXE`, `UNITY_PROJECT`, `KIT_MAIN_SCENE`, `KIT_ASSEMBLY_PREFIX`, ...), set in the environment or `kit.config.json` (see `scripts/kitconfig.py`).
 
-The rule behind all of it: **the user leaves the editor open. Claude works through it, not beside it.** Reasons are in `references/memory-seeds.md` (`editor-open-use-it`, `screenshots-and-compiles-through-editor`, `unity-service-async`).
+The rule behind all of it: **the user leaves the editor open. Claude works through it, not beside it.** Reasons are in `references/coordinator-seeds.md` (`editor-open-use-it`, `screenshots-and-compiles-through-editor`, `unity-service-async`).
 
 ## 1. The bridge
 
@@ -21,7 +21,7 @@ The rule behind all of it: **the user leaves the editor open. Claude works throu
 - Compile warnings arrive on stderr and are mostly harmless noise.
 - **Do not hand-roll wait loops.** One loop matched `stFalseFalse` while the editor answered `st FalseFalse`, never saw "done" and spent minutes. Use `serve.py`'s `wait_ready(b, log)`: refresh, then wait until the editor is listed, answers with a real scene path, and is not compiling, three checks running (the bridge drops across a domain reload and answers an error object meanwhile). Cap any wait at a minute or two.
 - Never enter Play while the service is mid-request: the runner cannot restore its scene ("This cannot be used during play mode") and the test run is cut short.
-- Never close or kill the user's editor process. Restart rules: `references/memory-seeds.md` `editor-restart-when-leaked`.
+- Never close or kill the user's editor process. Restart rules: `references/coordinator-seeds.md` `editor-restart-when-leaked`.
 
 ## 2. Compiling
 
@@ -41,7 +41,7 @@ The rule behind all of it: **the user leaves the editor open. Claude works throu
 
 ## 3. Testing
 
-- **EditMode first, always** (`references/memory-seeds.md` `testing-editmode-first`). In the open editor, **one class at a time**: `python tools/unity/editor_tests.py ClassA ClassB` (`--refresh` first for new or changed scripts). Never the whole suite with the editor open. It prints a line per failing test and a total; exit 1 on any failure or a class that matched no test.
+- **EditMode first, always** (`references/coordinator-seeds.md` `testing-editmode-first`). In the open editor, **one class at a time**: `python tools/unity/editor_tests.py ClassA ClassB` (`--refresh` first for new or changed scripts). Never the whole suite with the editor open. It prints a line per failing test and a total; exit 1 on any failure or a class that matched no test.
 - Through the service: `python tools/unity/request.py tests "ClassA;ClassB"`. The editor runs the main checkout's code (section 4).
 - **PlayMode runs and whole suites: overnight or on request, editor closed**, through `tools/unity/test.sh <tag> "PlayClasses" "EditClasses"` (it compiles, runs the EditMode classes named, then the PlayMode classes, and compares the real save's md5 before and after when `KIT_SAVE_PATH` is set: `SAVE CHANGED` means stop). Results go to `KIT_TEST_OUT` (default: a `kit-tests` folder in the OS temp dir) as `<tag>_*.xml`; `tools/unity/results.py <xml>` summarises.
 - Keep an index of PlayMode classes with their scene and time (`tools/index/playmode_index.py`), and tiers on top of it: `single` (the box's test), `changed:<from>..<to>` (a block done), `smoke` (a dozen classes before a playtest build), `nightly` (everything), `pictures` (explicit, on demand), `probes` (only when asked).
@@ -114,7 +114,7 @@ python tools/unity/request.py list             # the queue and the last answers
 2. **The lift moves the camera, not the aim.** A lifted camera keeps the asked pitch, so the framing shifts, and a report's camera that gave no heading points at nothing. So **aim from sampled ground** (a recipe inferred from the lift code, not a recorded rule):
    - Find the subject's **renderer bounds centre**, not a pivot (a baked room's pivot can be the world's origin).
    - Sample the ground under the camera spot and under the subject the way `serve.py` does (terrain height plus collider raycast), set the camera y to ground + eye height yourself, and compute the pitch from the height difference over the horizontal distance to the subject, and the yaw from the bearing to it.
-   - Check the log for `lifted`: if it lifted, re-aim and re-queue (that is a wrong result: re-queue until right, `references/memory-seeds.md` `send-backs-and-requeue`).
+   - Check the log for `lifted`: if it lifted, re-aim and re-queue (that is a wrong result: re-queue until right, `references/coordinator-seeds.md` `send-backs-and-requeue`).
    - A report with no heading needs a hand-placed camera: pick the subject's position, stand back along a chosen yaw, aim at it.
    - **Record the camera in the bug report**: the report's details file carries `Camera: x,y,z,yaw,pitch fov F`, the service's own shot spec, read from the game camera at the moment of the report. The after shoots that line as is. Older reports without it: read the heading off the HUD compass in the report's picture and put the camera where the game's rig would be (measure your rig's distance back, height and pitch once and write them in the service's knowledge file), **never a default yaw 0** (that pointed most of the first afters at nothing).
    - **Check what stands between**: a free camera passes through tree crowns (trees have no colliders), so an after can be a wall of leaves. Read the picture full size; move the camera or say so.
@@ -137,7 +137,7 @@ python tools/unity/request.py list             # the queue and the last answers
 - Batch Unity cannot open a project the editor has open (`Temp/UnityLockfile`: "Multiple Unity instances cannot open the same project"). Never kill the user's editor. A licensing client left by a force-stopped Unity holds the licence for a while: wait for it to exit.
 - If a batch Unity exits 1 right after "Successfully changed project path", look for another Unity and an orphaned `run.sh` shell (match process command lines) and stop the whole tree.
 - Never edit `.cs` in a checkout while a batch run is going in it (a recompile mid-run once dropped the save redirect and overwrote the real save). Compare the real save's md5 before and after (`KIT_SAVE_PATH`).
-- Builds: your project's batch build method straight to the default build folder; one per playtest; check the user's game is not running (`references/memory-seeds.md` `build-once-before-a-playtest`). Typical batch jobs: a scene rebuild (minutes), a prefab rebuild (under a minute), a test-scene rebuild. After a scene rebuild, `git diff --stat` must show a delta, not a million lines (`build-only-the-delta`).
+- Builds: your project's batch build method straight to the default build folder; one per playtest; check the user's game is not running (`references/coordinator-seeds.md` `build-once-before-a-playtest`). Typical batch jobs: a scene rebuild (minutes), a prefab rebuild (under a minute), a test-scene rebuild. After a scene rebuild, `git diff --stat` must show a delta, not a million lines (`build-only-the-delta`).
 - Never run Unity, tests or builds in an agent worktree with its own Library: its longer path feeds the long-path problem (`references/machine-and-safety.md`).
 
 ## 7. Unity 6.5 / 7-alpha era traps
@@ -159,9 +159,9 @@ python tools/unity/request.py list             # the queue and the last answers
 
 ## 8. Files to install
 
-Install from the skill folder into the project (`SKILL` = `skills/unity-gamedev-workflow/`) with `python SKILL/scripts/install.py <repo-root> [--samples] [--seeds <memory-folder>]` (it never overwrites). The mapping it applies:
+Install from the skill folder into the project (`SKILL` = `skills/unity-gamedev-workflow/`) with `python SKILL/scripts/install.py <repo-root> [--samples] [--seeds]` (it never overwrites). The mapping it applies:
 
-- `SKILL/scripts/` -> `<repo>/tools/` (same sub-folders: `tools/unity/`, `tools/index/`, `tools/search/`, `tools/hooks/`, `tools/process/`, `tools/blender/`, `tools/audit/`, `tools/audio/`, `tools/textures/`, `tools/heavy.sh`, `tools/kitconfig.py`); `scripts/README.md` lists every script, how to run it and what it reads.
+- `SKILL/scripts/` -> `<repo>/tools/` (same sub-folders: `tools/unity/`, `tools/index/`, `tools/search/`, `tools/hooks/`, `tools/process/`, `tools/progress/`, `tools/blender/`, `tools/audit/`, `tools/audio/`, `tools/textures/`, `tools/heavy.sh`, `tools/kitconfig.py`); `scripts/README.md` lists every script, how to run it and what it reads.
 - `SKILL/scripts/unity/csharp/Editor/*.cs` -> `<Unity project>/Assets/Scripts/Editor/KitTools/`; `.../Runtime/*.cs` -> `<Unity project>/Assets/Scripts/KitTools/`; `.../Tests/*.cs` -> `<Unity project>/Assets/Tests/EditMode/KitTools/` (asmdef notes: `scripts/unity/csharp/README.md`).
 - `SKILL/references/samples/` -> the project's docs, same relative layout: `docs/...`, `todo*.md`, `claude/agents/*.md` -> `.claude/agents/`, `claude/settings.hooks.json` -> the `hooks` block of `.claude/settings.json`.
 - Settings go in the environment or one `kit.config.json` at the repo root (`python tools/kitconfig.py show` lists what is found).
@@ -178,7 +178,9 @@ Install from the skill folder into the project (`SKILL` = `skills/unity-gamedev-
 | `scripts/unity/compile_check.py` -> `tools/unity/compile_check.py` | closed-editor compile (section 2), **editor closed only** | `UNITY_EXE`, `UNITY_PROJECT`, `KIT_ASSEMBLY_PREFIX`, `KIT_RSP_PROJECT` (`--rsp-project`); check the `Library/Bee` layout for your Unity version |
 | `scripts/unity/review/run.py`, `views.json` -> `tools/unity/review/` | the picture-review tier | write your own `views.json` (stable names, camera, time, `look_for` per group) |
 | `scripts/process/worktrees.py` -> `tools/process/worktrees.py` | list and clean merged agent worktrees | `KIT_MAX_WORKTREES`, `KIT_MIN_FREE_GB`, `KIT_MAIN_BRANCH` (`--main`) |
-| `scripts/hooks/agent_exit_checklist.py` -> `tools/hooks/` | SubagentStop hook showing the checklist once | `KIT_NOT_BUILDERS` (your own non-builder agent types) |
+| `scripts/hooks/agent_exit_checklist.py` -> `tools/hooks/` | SubagentStop hook: holds a builder once with `docs/process/checklists/agent-wrap-up.md`, leaves the cleanup marker | `KIT_NOT_BUILDERS` (your own non-builder agent types), `KIT_CHECKLIST_FILE` |
+| `scripts/hooks/checklists.py` -> `tools/hooks/` | puts the matching checklist in front of the session at its moment (SessionStart, spawn, agent start, `git commit`/`merge`, `request.py shot`, a report, cleanup); the agent-start hook names the three docs and hands over the rules for every agent | `KIT_WORK_DAY`, `KIT_NOT_BUILDERS`, `KIT_CHECKLISTS_DIR`, `KIT_COORDINATOR_DIR` |
+| `scripts/progress/burndown.py` -> `tools/progress/` | burn-down of the todo files, playtest notes per week with a moving average, ETA on the user's working days; embeds the charts in the README (needs matplotlib) | `KIT_WORK_DAY`, `KIT_BURNDOWN_WINDOW`, `KIT_BURNDOWN_SLOPE_WEEKS`, `KIT_BURNDOWN_PACE_DAYS`, `KIT_PROJECT_NAME`, `KIT_README`, `KIT_PROGRESS_DIR` |
 | `scripts/hooks/chime_when_idle.py` -> `tools/hooks/`, plus your own sound file | the idle chime (Stop hook; `--now` before an ask-the-user prompt) | `KIT_CHIME_FILE` (default `tools/done-chime.ogg`), `KIT_STOP_CHIME_PLAYER` (default `ffplay`, must be on PATH) |
 | `scripts/index/code_index.py`, `generate-onboarding.py`, `onboarding-template.md` -> `tools/index/` | the onboarding map from `// Purpose:` lines | `KIT_CODE_ROOTS`, `KIT_TEST_ROOTS`, `KIT_LINES_FILE` (optional; drop the coverage section if you have no lines file), the folder notes in the template |
 | `scripts/index/derelict_scan.py`, `playmode_index.py` -> `tools/index/` | unused-type scan (leads, read by hand); PlayMode class index with tiers | `KIT_CODE_ROOTS`, `KIT_TEST_ROOTS`, `KIT_LINES_FILE` |
@@ -190,8 +192,8 @@ Install from the skill folder into the project (`SKILL` = `skills/unity-gamedev-
 | `scripts/hooks/pre_commit_gate.sh` -> `tools/hooks/` | git pre-commit that refuses a commit of a rebuilt generated file (a scene, a baked asset) no review has looked at since, or whose review still has a WRONG row; install it as `.git/hooks/pre-commit` (not versioned) | `KIT_GATED_FILE`, `KIT_REVIEW_DIR`, `KIT_LANDMARK_CHECK` |
 | `scripts/process/drive_upload.py`, `textures/fetch_ambientcg.py`, `audio/lead_silence.py` | resumable Drive upload of one file (a playtest build); CC0 texture sets with a ledger line each; clips with the most lead silence | see each header |
 | `references/samples/claude/unity-agent.md`, `picture-reviewer.md` -> `.claude/agents/` | the two Haiku service agents | none; read them once |
-| `references/samples/claude/settings.hooks.json` -> `.claude/settings.json` (only the `hooks` block) | Stop chime, ask-prompt chime, SubagentStop checklist | add your own `permissions.allow` lines, if any |
-| `references/samples/docs/process/`, `docs/agents/`, `docs/human-review/`, `docs/ledgers/`, `docs/playtest-forecast.md`, `todo*.md` | the process docs, the agents' brief and knowledge files, the review layout, ledgers | rename sections to your areas; strip anything that does not apply |
+| `references/samples/claude/settings.hooks.json` -> `.claude/settings.json` (only the `hooks` block) | the checklist hooks (SessionStart, Agent spawn, SubagentStart, Bash, UserPromptSubmit, PostToolUse, SubagentStop), Stop chime, ask-prompt chime | add your own `permissions.allow` lines, if any |
+| `references/samples/docs/process/` (with `checklists/`), `docs/agents/`, `docs/human-review/`, `docs/ledgers/`, `docs/playtest-forecast.md`, `todo*.md` | the process docs, the agents' brief and knowledge files, the review layout, ledgers | rename sections to your areas; strip anything that does not apply |
 
 Editor-side C# the service needs (shipped in `scripts/unity/csharp/`; each file marks `// PROJECT HOOK:` where you supply project-specific code):
 - `KitCapture` (`Capture(outDir, w, h, renders, view, time, reach, eyeHeight)`, named-views table, exposure and camera hooks): the shot, including the ground lift and its `lifted` note. `serve.py` calls it.

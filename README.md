@@ -1,12 +1,12 @@
 # unity-gamedev-workflow
 
-A Claude Code skill (installable as a plugin) for setting up and running a **Unity game project** with Claude: working through the user's open editor over a bridge, an async screenshot and test queue served by a small agent, builder agents with briefs and an exit checklist, heavy-job locking for RAM-limited machines, a todo / playtest / forecast loop, human-review before/after pairs and a picture-review tier.
+A Claude Code skill (installable as a plugin) for setting up and running a **Unity game project** with Claude: working through the user's open editor over a bridge, an async screenshot and test queue served by a small agent, builder agents with briefs, yes/no checklists shown by hooks at each moment, heavy-job locking for RAM-limited machines, a todo / playtest / forecast loop, human-review before/after pairs and a picture-review tier.
 
 It is **process and tooling only**. Art direction, look, set dressing, UI palette, tone and what players asked for are the user's own: they go in `docs/art-and-taste.md`, started from an empty template.
 
 ## Status
 
-Version 0.2.2. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
+Version 0.3.0. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
 
 ## Install
 
@@ -24,12 +24,12 @@ Then ask Claude, for example: "set up the Unity workflow for this repo". The ski
 ## Quick start
 
 ```
-python <skill>/scripts/install.py <repo-root> --samples --seeds <claude-memory-folder>
+python <skill>/scripts/install.py <repo-root> --samples --seeds
 ```
 
 - copies `scripts/` to `<repo>/tools/` and the editor C# into the Unity project (never overwrites),
 - copies the sample docs, todo files, agent files and the empty art-and-taste file,
-- splits the memory seeds into one memory file each,
+- writes the coordinator seeds as one note each into `<repo>/docs/process/coordinator/` with a README index (the SessionStart hook shows it). **They are process documents in the repo, not private Claude memory**: the agents, the other sessions and the user can all read, correct and version them, and a new standing rule goes into a checklist, common-knowledge or that folder, never into private memory. (Before 0.3.0 `--seeds` took a memory folder; an old call still works, the folder is ignored.)
 - writes a starter `kit.config.json`.
 
 Then set `UNITY_EXE`, `UNITY_PROJECT` and `KIT_MAIN_SCENE` (in `kit.config.json` or the environment), open the editor, and follow steps 9 to 12 of the setup order in `SKILL.md` (bridge, first EditMode test, first shot).
@@ -42,16 +42,16 @@ skills/unity-gamedev-workflow/
   SKILL.md                   when to use it, setup order, daily rules
   references/
     unity-editor-workflow.md the bridge, compiling, tests, request queue, picture pipeline and traps
-    agents-and-workflow.md   sessions, models, briefs, worktrees, exit checklist, todo, playtest ritual, human review
+    agents-and-workflow.md   sessions, models and escalation, briefs, worktrees, checklists and their hooks, todo, week rituals, playtest ritual, human review
     machine-and-safety.md    RAM, SSD, GPU, paths, heavy jobs, timeouts, privacy, money, secrets, git
-    memory-seeds.md          ready memory files (Why / How to apply) and their index
+    coordinator-seeds.md     ready notes for docs/process/coordinator/ (Why / How to apply) and their index
     CLAUDE.md.template       a short project CLAUDE.md
     art-and-taste.template.md  empty slots for the user's own look, tone and taste
-    samples/                 sanitised sample docs, Claude agents and hooks block
+    samples/                 sanitised sample docs (incl. docs/process/checklists/), Claude agents and hooks block
   scripts/                   mirrors a project's tools/ folder (see below)
 ```
 
-Scripts (installed to `tools/`; `skills/unity-gamedev-workflow/scripts/README.md` lists every one, how to run it and what it reads): `kitconfig.py` (all settings), `heavy.sh`, `unity/` (`request.py`, `service/serve.py`, `editor_tests.py`, `results.py`, `compile_check.py` (editor closed only), `run.sh`, `test.sh`, `coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `review/run.py` + `views.json`, `csharp/` editor-side and runtime helpers, scene audits, model importers and tests), `blender/` (merge by distance, model checks, LODs, colliders, `.blend` as the source, background Blender, CPU only), `audit/` (duplicate and near-duplicate code, string scan), `index/` (code index, asset index, onboarding map, derelict scan, PlayMode index), `search/asset_search.py`, `hooks/` (exit checklist, idle chime, pre-commit gate), `process/` (`worktrees.py`, `drive_upload.py`), `textures/fetch_ambientcg.py`, `audio/lead_silence.py`.
+Scripts (installed to `tools/`; `skills/unity-gamedev-workflow/scripts/README.md` lists every one, how to run it and what it reads): `kitconfig.py` (all settings), `heavy.sh`, `unity/` (`request.py`, `service/serve.py`, `editor_tests.py`, `results.py`, `compile_check.py` (editor closed only), `run.sh`, `test.sh`, `coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `review/run.py` + `views.json`, `csharp/` editor-side and runtime helpers, scene audits, model importers and tests), `blender/` (merge by distance, model checks, LODs, colliders, `.blend` as the source, background Blender, CPU only), `audit/` (duplicate and near-duplicate code, string scan), `index/` (code index, asset index, onboarding map, derelict scan, PlayMode index), `search/asset_search.py`, `hooks/` (`checklists.py` shows the matching yes/no checklist at its moment, the agent wrap-up, idle chime, pre-commit gate), `progress/` (`burndown.py`: burn-down, playtest-notes chart, ETA), `process/` (`worktrees.py`, `drive_upload.py`), `textures/fetch_ambientcg.py`, `audio/lead_silence.py`.
 
 Places where a project must supply something are marked `PROJECT HOOK` in the scripts and the C#.
 
@@ -132,8 +132,13 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 | `KIT_MAX_WORKTREES` | 6 | `worktrees.py` exits 1 past this many |
 | `KIT_MIN_FREE_GB` | 30 | ... or under this much free disk |
 | `KIT_MAIN_BRANCH` | `main` | branch a worktree must be merged into to be removed |
-| `KIT_NOT_BUILDERS` | `unity-agent,picture-reviewer,Explore,Plan,web-fetch,claude-code-guide,statusline-setup` | subagent types the exit checklist skips |
-| `KIT_CHECKLIST_FILE` | `docs/process/agent-exit-checklist.md` | overrides the built-in generic checklist |
+| `KIT_NOT_BUILDERS` | `unity-agent,picture-reviewer,Explore,Plan,web-fetch,claude-code-guide,statusline-setup` | subagent types that build nothing: the wrap-up and the agent-start hooks skip them (add your own player and tester agents) |
+| `KIT_CHECKLIST_FILE` | `docs/process/checklists/agent-wrap-up.md` | the list the SubagentStop hook shows; the built-in generic list is used when it is missing |
+| `KIT_CHECKLISTS_DIR` | `docs/process/checklists` | folder of the checklists `checklists.py` shows |
+| `KIT_COORDINATOR_DIR` | `docs/process/coordinator` | the coordinator's notes; its `README.md` is the index shown at session start |
+| `KIT_WORK_DAY` | `monday` | the user's working day(s): names or numbers (Monday = 0), comma-separated (`tuesday`, `tue,wed`), or `none`. The week-start checklist is shown at the first session on the first of them; the burn-down counts only these as working days (others are overtime). Set it at setup |
+| `KIT_BURNDOWN_WINDOW`, `KIT_BURNDOWN_SLOPE_WEEKS`, `KIT_BURNDOWN_PACE_DAYS` | 5, 4, 14 | `burndown.py`: the moving average of playtest notes is the mean of the last N weekly points; weeks over which its change says rising or falling; calendar days the build pace is measured over |
+| `KIT_README`, `KIT_PROGRESS_DIR` | `README.md`, `docs/progress` | where `burndown.py` embeds its section and writes the charts |
 | `KIT_CHIME_FILE` | `tools/done-chime.ogg` | sound the idle chime plays (you supply it) |
 | `KIT_STOP_CHIME_PLAYER` | `ffplay` | player command |
 | `KIT_CHIME_WINDOW_HOURS` | 12 | background tasks started within this window count as busy |
