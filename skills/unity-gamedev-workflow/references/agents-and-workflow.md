@@ -15,6 +15,7 @@ How the user's sessions, agents, todo and playtests fit together. Each rule keep
 
 - **Sonnet first.** Opus only when Sonnet fails: a wrong result, broken tests it cannot fix, or stuck. **Haiku** for playing the game and for mechanical, script-checkable work (the Unity service, picture review, play-testing through a bridge). Model names are plain configuration: read them as fast / mid / top tier and use the current names.
 - Always pass `model` on every Agent call. The default would inherit the parent's (expensive) model.
+- **No direct control.** Agents never use computer-use tools (screenshots of the screen, clicks, keys) or drive the user's mouse, keyboard or windows. The editor is reached only through its bridge, the game only through its agent bridge; a stuck state is reported, not looked at on screen. Say so in every brief: a general-purpose agent has those tools.
 - **At most two builders running at once.** Queue the rest; when one reports, start (or resume) the next. Extras started by mistake are paused (stop the task) and resumed later with their context and worktree intact.
 - **Count send-backs per piece of work.** The **third** send-back goes to the **top model at high effort**, briefed with every earlier attempt and why each was wrong. Reason: two rounds that missed the point do not become right on a third identical try.
 - **A wrong result is re-queued until right**, never noted and moved on from. A picture that shows the fix did not take is a wrong result.
