@@ -23,6 +23,7 @@ A hook (`tools/hooks/agent_exit_checklist.py`, on SubagentStop) shows this list 
 
 - [ ] Have you committed only your own paths, nothing from the never-commit list, and pushed?
 - [ ] Is play off, the main scene open and not dirty, the saves-copy state erased, the heavy lock released and every temporary object destroyed?
+- [ ] **The generated indexes remade?** The hook runs `python tools/index/generate-onboarding.py` in your worktree and hands you the diff: are the changed index files committed (never `todo-status.md`), and is the diff in your report? Is each missing `// Purpose:` line it names fixed?
 - [ ] **Your onboarding critique written?** Is `docs/onboarding-critiques/<you>-<date>.md` there: where the brief, onboarding or the tools cost you time (or one line saying nothing did)?
 - [ ] **Your knowledge written?** Is `docs/agents/<you>/knowledge.md` up to date: where things live, and the traps you hit?
 - [ ] Does your report have one line per item (done, or couldn't and why), anything broken you saw, and anything you added (console commands, tools)? (The coordinator sees only your last message: repeat the whole report.)

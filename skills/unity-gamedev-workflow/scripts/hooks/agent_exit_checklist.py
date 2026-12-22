@@ -8,6 +8,7 @@ Claude Code passes the hook's input as JSON on stdin; `stop_hook_active` is true
 a Stop hook, so the second try goes through (no loop). Printing {"decision": "block", "reason": ...} keeps the agent going with
 the reason as its next instruction. When it lets a builder go it leaves a marker in .claude/hook-state/, so that
 `checklists.py cleanup` shows the main session the cleanup-after-agent list on its next tool call.
+In a worktree it also remakes the generated indexes there and hands the agent their diff (give the hook a 600 s timeout).
 Any failure lets the agent finish: a hook must never trap one.
 
 Settings (environment variable, else kit.config.json, else the default; see tools/kitconfig.py):
@@ -21,6 +22,7 @@ Wire it in .claude/settings.json under hooks.SubagentStop (see references/sample
 import json
 import os
 import re
+import subprocess
 import sys
 
 _d = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +49,45 @@ Answer each question in your report: yes, or no and why (a conditional one count
 - [ ] **Your onboarding critique written?** Is `docs/onboarding-critiques/<area>-<date>.md` there: where the brief, the docs or the tools cost you time (or one line saying nothing did)?
 - [ ] **Your knowledge written?** Is `docs/agents/<area>/knowledge.md` up to date: where things live, and the traps you hit?
 - [ ] **The ticket's box ticked only with the evidence named** (the test class, the picture)?"""
+
+
+GENERATED = ["docs/generated/onboarding.md", "docs/generated/code-index.md", "docs/generated/asset-index.md"]
+
+
+def worktree_of(root, data):
+    """The agent's own worktree (.claude/worktrees/agent-<id>), or its cwd if that is one; None for the main checkout, which is never touched."""
+    agent = re.sub(r"\W", "", str(data.get("agent_id") or ""))
+    for path in ([os.path.join(root, ".claude", "worktrees", "agent-" + agent)] if agent else []) + [str(data.get("cwd") or "")]:
+        if path and os.path.isdir(path) and os.path.normcase(os.path.abspath(path)) != os.path.normcase(os.path.abspath(root)) \
+                and os.path.exists(os.path.join(path, ".git")):
+            return path
+    return None
+
+
+def remake_indexes(tree):
+    """Remakes the generated indexes in the agent's worktree; the diff for the agent to commit and paste, or why it couldn't."""
+    script = os.path.join("tools", "index", "generate-onboarding.py")
+    if not os.path.isfile(os.path.join(tree, script)):
+        return ""
+    def git(*args):
+        return subprocess.run(["git"] + list(args), cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
+    try:
+        run = subprocess.run([sys.executable, script], cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=400)
+        head = ""
+        if run.returncode != 0:
+            # Only the problems in files this branch touched are the agent's.
+            mine = [f for f in (git("diff", "--name-only", "main...HEAD") + git("status", "--porcelain")).split() if "/" in f]
+            found = [x.strip() for x in (run.stdout + run.stderr).splitlines() if any(f in x.replace("\\", "/") for f in mine)]
+            if found:
+                head = "generate-onboarding.py found these in your files (fix them, then run it again):\n" + "\n".join(found[:30]) + "\n\n"
+        stat = git("diff", "--stat", "--", *GENERATED).strip()
+        lines = [x for x in git("diff", "-U0", "--", GENERATED[0]).splitlines() if x[:1] in ("+", "-") and not x.startswith(("+++", "---"))][:80]
+    except (OSError, subprocess.SubprocessError) as e:
+        return "The index script didn't finish (%s): run `python tools/index/generate-onboarding.py` yourself." % type(e).__name__
+    if not stat:
+        return head + "The generated indexes are remade and unchanged by your work."
+    return (head + "The generated indexes are remade in your worktree. Commit those files (never todo-status.md) and paste this into your "
+            "report:\n```\n" + stat + "\n```\nonboarding.md's changed lines:\n```\n" + "\n".join(lines) + "\n```")
 
 
 def main():
@@ -84,6 +125,9 @@ def main():
     reason = ("Before you report back, go through the checklist below and do what's missing. Then write your WHOLE final "
               "report again in your next message, in full (the coordinator sees only your last message, never one before "
               "this), followed by each question answered yes, or no and why.\n\n" + checklist)
+    tree = worktree_of(root, data)
+    if tree:
+        reason += "\n\n" + remake_indexes(tree)
     print(json.dumps({"decision": "block", "reason": reason}))
     return 0
 

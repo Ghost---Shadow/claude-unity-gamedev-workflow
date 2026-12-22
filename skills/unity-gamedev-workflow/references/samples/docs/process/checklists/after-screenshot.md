@@ -11,3 +11,4 @@
 - [ ] Does the note say in one or two lines what the picture shows and whether the fix took (*Claude: ...*)?
 - [ ] For a world change: are the before and after overview images (the map or snapshot your project makes) there too?
 - [ ] Is it saved as `docs/human-review/<date>/<box>-after.jpg` (1280 wide, JPG q78), with the pair added to today's file under the task's section?
+- [ ] For a fix about one thing passing through another (a pole, a chair, a wheel, a hand), have you **cropped the contact point, enlarged it about three times** and read that, before ticking? At full frame a 5 cm crossing is a few pixels.

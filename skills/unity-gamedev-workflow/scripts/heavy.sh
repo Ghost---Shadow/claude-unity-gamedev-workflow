@@ -12,6 +12,9 @@
 #   KIT_HEAVY_POLL_S       seconds between checks                           default 15
 #   KIT_HEAVY_WAIT_ROUNDS  0 (the default) = wait for memory for as long as it takes; N = after N checks take the lock anyway
 #                          (only for a machine that can never free that much: a job that falls through runs and pages)
+#   KIT_HEAVY_WAIT_S       a waiter gives up after this many seconds behind the lock, naming its holder: exit 75   default 1800 (0 = never)
+#   KIT_HEAVY_MAX_S        a holder's command is stopped after this many seconds and the lock freed: exit 124      default 2700 (0 = never)
+#                          (a longer job sets it higher for itself)
 # How it holds together:
 #  - The lock folder holds holder.txt (pid, since, cmd). A waiter takes the lock over only when that pid is gone (crashed,
 #    killed, a reboot), never by the lock's age, so a long rebuild is never run over.
@@ -19,6 +22,8 @@
 #    per poll), else the "Available MBytes" performance counter (PowerShell); Linux = MemAvailable in /proc/meminfo; macOS = vm_stat
 #    (free + inactive + speculative pages). If none works, that is said and the memory wait is skipped.
 #  - Waiting says so on stderr every 5 minutes (what it waits for, who holds the lock), so a stuck queue shows.
+#  - The whole body is one { } block, read before it runs, so an edit to this file can't change a copy already running.
+{
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PY=""; for c in python3 python py; do "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done   # first one that really runs (skips the Windows Store stub)
@@ -58,6 +63,8 @@ LOCK="$(cfg KIT_HEAVY_LOCK "$(os_tmp)/kit-heavy.lock")"
 MIN_FREE_MB="$(cfg KIT_HEAVY_MIN_FREE_MB 1500)"
 STALE_MIN="$(cfg KIT_HEAVY_STALE_MIN 2)"
 POLL_S="$(cfg KIT_HEAVY_POLL_S 15)"
+WAIT_S="$(cfg KIT_HEAVY_WAIT_S 1800)"
+MAX_S="$(cfg KIT_HEAVY_MAX_S 2700)"
 ROUNDS="$(cfg KIT_HEAVY_WAIT_ROUNDS 0)"
 
 holder_pid() { sed -n 's/^pid=//p' "$LOCK/holder.txt" 2>/dev/null | head -1; }
@@ -95,7 +102,7 @@ fi
 if [ -n "$KIT_HEAVY_HELD" ]; then exec "$@"; fi
 
 me=$(cat /proc/$$/winpid 2>/dev/null || echo $$)   # the Windows pid under Git Bash, so tasklist can find it
-waited=0
+waited=0; lock_waited=0
 say() { echo "heavy.sh [$me]: $* (waited ${waited}s)" >&2; }
 progress() { [ "$waited" -gt 0 ] && [ $((waited % 300)) -lt "$POLL_S" ] && say "$*"; }
 
@@ -133,7 +140,20 @@ while true; do
     continue
   fi
   progress "waiting for the lock: $(holder_line)"
+  if [ "$WAIT_S" -gt 0 ] && [ "$lock_waited" -ge "$WAIT_S" ]; then
+    say "GIVING UP after ${WAIT_S}s behind the lock: $(holder_line)"
+    exit 75
+  fi
+  lock_waited=$((lock_waited + POLL_S))
   sleep "$POLL_S"; waited=$((waited + POLL_S))
 done
 trap 'rm -f "$LOCK/holder.txt"; rmdir "$LOCK" 2>/dev/null' EXIT
+if [ "$MAX_S" -gt 0 ] && command -v timeout >/dev/null 2>&1; then
+  KIT_HEAVY_HELD="$me" timeout -k 30 "$MAX_S" "$@"
+  rc=$?
+  [ "$rc" -eq 124 ] && echo "heavy.sh: STOPPED after holding the lock ${MAX_S}s (KIT_HEAVY_MAX_S): $*" >&2
+  exit $rc
+fi
 KIT_HEAVY_HELD="$me" "$@"
+exit $?
+}

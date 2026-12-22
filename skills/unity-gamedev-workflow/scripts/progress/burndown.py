@@ -6,7 +6,7 @@ todo.md plus todo-later.md, and the built ones (todo-done.md, its archives in do
 The playtest notes: every note added to playtest-issues.md (a top-level "- " or "* " line), dated by its report id
 (YYYYMMDD-hhmmss) where it has one and by its commit otherwise, counted per week, as a scatter with a moving average (the
 mean of the last WINDOW weekly points, this week's so far included). The average's recent change says whether fewer notes
-are coming in; the forecast holds it flat.
+are coming in; the forecast follows it down while it falls and holds it flat while it rises.
 
 The ETA: from today, each working day (KIT_WORK_DAY; other days worked are overtime, never planned on) takes off the pace
 (boxes built on working days per working day, over the last PACE_DAYS days; a day that closes many times the usual day's boxes
@@ -61,6 +61,8 @@ OPEN = re.compile(r"^\s*- \[ \]", re.M)
 DONE = re.compile(r"^\s*- \[[xX]\]", re.M)
 BOX = re.compile(r"^\s*- \[[ xX]\]", re.M)
 NOTE = re.compile(r"^[-*] \S")
+REPORT_ID = re.compile(r"\b20\d{6}-\d{6}\b")
+AUTOMATIC = "(automatic note)"  # a line the game wrote itself (a hitch, a slow frame) carries this: it isn't the user's note
 REPORT_DATE = re.compile(r"\b(20\d{2})(\d{2})(\d{2})-\d{6}\b")
 
 
@@ -113,15 +115,24 @@ def monday(day):
 
 
 def notes_per_week():
-    """Notes added to playtest-issues.md, per week (Monday), dated by their report id where they have one."""
+    """Notes added to playtest-issues.md, per week (Monday), dated by their report id where they have one. Each counts once, the first
+    time it appears (an edit to an old note isn't a new one), and the game's own automatic lines don't count."""
     weeks = collections.Counter()
     commit_day = None
-    for line in git("log", "--format=@@%ad", "--date=short", "-p", "--", "playtest-issues.md").splitlines():
+    seen = set()
+    for line in git("log", "--reverse", "--format=@@%ad", "--date=short", "-p", "--", "playtest-issues.md").splitlines():
         if line.startswith("@@20"):
             commit_day = dt.date.fromisoformat(line[2:].strip())
             continue
         if not line.startswith("+") or line.startswith("+++") or not NOTE.match(line[1:]):
             continue
+        if AUTOMATIC in line:
+            continue
+        rid = REPORT_ID.search(line)
+        key = rid.group(0) if rid else re.sub(r"\W+", " ", line[1:]).strip().lower()[:80]
+        if key in seen:
+            continue
+        seen.add(key)
         m = REPORT_DATE.search(line)
         day = commit_day
         if m:
@@ -151,8 +162,8 @@ def moving_average(weeks):
 
 
 def trend(weeks):
-    """(the average's change per week over the last SLOPE_WEEKS, the average now). The forecast holds the average flat,
-    as a moving average forecasts; the change only says which way it's going."""
+    """(the average's change per week over the last SLOPE_WEEKS, the average now). The forecast (projected_notes)
+    follows that change down while it falls and holds the average flat while it rises."""
     series = moving_average(weeks)
     if not series:
         return 0.0, 0.0
@@ -162,7 +173,8 @@ def trend(weeks):
 
 
 def projected_notes(slope, now, weeks_ahead):
-    return max(0.0, now)
+    """Notes a week, weeks_ahead from now: a falling average goes on falling at its slope to 0; a rising one is held flat."""
+    return max(0.0, now + min(0.0, slope) * weeks_ahead)
 
 
 def boxes_per_note():
@@ -296,8 +308,8 @@ def draw_notes(weeks, slope, now_notes):
             label=f"Moving average (last {WINDOW} points): {word}, {slope:+.0f} a week")
     if series:
         ahead = [series[-1][0] + dt.timedelta(days=7 * k) for k in range(0, 10)]
-        ax.plot(ahead, [now_notes] * len(ahead), color="#d9822b", lw=1.5, ls="--",
-                label=f"Forecast: about {now_notes:.0f} a week")
+        ax.plot(ahead, [projected_notes(slope, now_notes, k) for k in range(len(ahead))], color="#d9822b", lw=1.5, ls="--",
+                label=f"Forecast: from about {now_notes:.0f} a week" + (", following the fall" if slope < 0 else ", held flat"))
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.25)
     ax.legend(loc="upper left", frameon=False)
@@ -331,7 +343,7 @@ def section(rows, per_day, eta_todo, eta_all, slope, now_notes, ratio, boxes, no
         "",
         f"Playtest notes are **{word}**: {slope:+.0f} a week over the last {SLOPE_WEEKS} weeks of its moving average (the mean of the last {WINDOW} weekly points), about {now_notes:.0f} "
         f"a week now. The newest list made {boxes} boxes from {notes} notes ({ratio:.2f} a note), so that's about "
-        f"{now_notes * ratio:.0f} new boxes a week while the average holds.",
+        f"{now_notes * ratio:.0f} new boxes a week now" + (", falling with the average." if slope < 0 else ", held flat while it rises."),
         "",
         "*Drawn by `python tools/progress/burndown.py` from the git history of `todo.md`, `todo-later.md`, `todo-done.md` "
         "and `playtest-issues.md`.*",

@@ -119,6 +119,27 @@ def status(rid):
     return 1
 
 
+def wait(ids, limit):
+    """Blocks until each id has a result. Run it as a background job: its end is the notice that the pictures are there to look at."""
+    _, done = dirs()
+    started = time.time()
+    while True:
+        left = [i for i in ids if not os.path.exists(os.path.join(done, i, "result.json"))]
+        if not left:
+            break
+        if time.time() - started > limit:
+            print(f"still waiting after {limit} s: {' '.join(left)}")
+            return 2
+        time.sleep(15)
+    bad = 0
+    for i in ids:
+        with open(os.path.join(done, i, "result.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        bad += 0 if r.get("ok") else 1
+        print(i, "ok" if r.get("ok") else "FAILED", (r.get("summary") or "")[:120])
+    return 1 if bad else 0
+
+
 def listing():
     queue, done = dirs()
     waiting = sorted(f[:-5] for f in os.listdir(queue) if f.endswith(".json")) if os.path.isdir(queue) else []
@@ -160,6 +181,9 @@ def main():
     st = sub.add_parser("status")
     st.add_argument("id")
     sub.add_parser("list")
+    w = sub.add_parser("wait", help="blocks until the ids have results (run it in the background)")
+    w.add_argument("ids", nargs="+")
+    w.add_argument("--limit", type=int, default=3600, help="seconds")
     a = ap.parse_args()
     if a.cmd == "shot":
         extra = {k: v for k, v in (("reach", a.reach), ("renders", a.renders)) if v is not None}
@@ -170,6 +194,8 @@ def main():
         submit("tests", classes=[c.strip() for c in a.classes.split(";") if c.strip()], branch=a.branch, note=a.note)
     elif a.cmd == "status":
         return status(a.id)
+    elif a.cmd == "wait":
+        return wait(a.ids, a.limit)
     else:
         listing()
     return 0

@@ -77,6 +77,9 @@ The standing rules, for every agent and every brief. A brief doesn't repeat them
 - A run's log with the same exception thousands of times is per-frame work failing: grep for repeats.
 
 ### Tests
+
+- Always queue a branch's tests with `--branch <yours>`: without it the service runs main's code, and a pass says nothing about yours.
+- Check the box isn't built already before you start (grep the code for its report ids and the object's name): say so and stop if it is.
 - **A box that came back:** read the old test first; it usually shows how the bug slipped past (it read a flag, not the renderers; the nearest point, not the thing).
 - **Before trusting the code for a failure,** compare the run's commit with HEAD (`git diff <run> HEAD -- <file>`); `git log -S "<rule's words>"` finds the commit that changed a rule and the tests it left on the old one.
 - A shared "reset the test switches" helper usually resets public static **fields** only. A property-backed switch, or any static a class sets, goes back in that class's TearDown, and moving tests between classes moves their TearDown with them. A test that is "flaky" by class order is usually this. Tests inside a class run in name order (`_` before letters).

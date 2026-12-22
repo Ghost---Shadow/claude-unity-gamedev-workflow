@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+A week of the source project's process changes.
+
+- **Briefs:** a builder's brief holds three things (common-knowledge, the area's knowledge, the todo box ids); every fact about the task goes into the box, committed and pushed before the spawn. The spawn checklist also asks for five searches that the box isn't built already, both slots filled, a service agent running, and a box fit to hand out.
+- **Merge and wrap-up:** the generated indexes are remade in the agent's worktree by `agent_exit_checklist.py` (its diff goes into the report; give the hook 600 s) and on main after each merge; a box that can't be ticked is noted at the merge; every test class that reads the change is run.
+- **Time limits:** `heavy.sh` waiters give up after `KIT_HEAVY_WAIT_S` (1800 s, exit 75) and a holder is stopped after `KIT_HEAVY_MAX_S` (2700 s, exit 124); neither is silent.
+- **`serve.py`:** holds the heavy lock for its whole run (through Git's bash by full path on Windows), serves nothing while the editor plays (exit 4), starts no new branch after `KIT_SERVE_RUN_S`.
+- **`request.py wait <ids>`:** blocks until the results are there; run it in the background so the finish is a notice.
+- **New `scripts/process/commit_on_main.sh`:** checks HEAD and commits exact paths under the lock.
+- **`burndown.py`:** each playtest note counts once, "(automatic note)" lines don't count, and the forecast follows a falling average down.
+- **Checklists:** enlarge the contact point before ticking a clipping fix; compile and build in separate bridge calls; an empty scene before `git checkout` of an open one; edit tracked files inside the locked script that commits them; quoted heredocs.
+
 ## 0.3.0
 
 Folds the process changes of one working day of the source project into the kit.

@@ -8,7 +8,10 @@ bridge), writes tools/unity/service/done/<id>/ (result.json, pictures, log.txt) 
     python tools/unity/service/serve.py show <id>    the result.json
 
 Exit codes: 0 done; 2 the editor's bridge doesn't answer (open the editor: requests wait, there is no batch fallback);
-3 no Unity project found (set UNITY_PROJECT).
+3 no Unity project found (set UNITY_PROJECT);
+4 the editor is in play mode (somebody is playing or taking play shots: the requests wait).
+A run holds the machine-wide heavy lock (tools/heavy.sh, where it is installed) from start to end, so no commit or build meets a
+switched checkout; past KIT_SERVE_RUN_S it starts no new branch and leaves the rest for the next run.
 Never batch Unity, never a whole suite: one camera render per shot, one test class at a time (docs/process/unity-service.md).
 The editor is the main checkout's project, so what it runs is the main checkout's code. A request for another branch (an agent's
 worktree branch) is served by checking that branch's commit out in the main checkout, detached, letting the editor refresh and
@@ -36,6 +39,8 @@ Settings (kitconfig: environment variable, then kit.config.json, then the defaul
                          can miss what streams in); 0 turns the warm-up off. Default 20.
   KIT_BRIDGE_TIMEOUT_S   one bridge call (a shot, a lineup). Default 300.
   KIT_TEST_TIMEOUT_S     one test class. Default 600.
+  KIT_SERVE_RUN_S        a run starts no new branch past this. Default 1500 (heavy.sh stops a holder at KIT_HEAVY_MAX_S, 2700).
+  KIT_BASH               the bash heavy.sh is run with. Default: Git's own on Windows (a bare "bash" there is WSL's), else `bash`.
   KIT_AGENT_STAMP_KEY    the SessionState key every eval stamps with the UTC ticks of the agent's last call, so game code can tell an
                          agent's play-mode session from the user's (it then plays on a copy of the saves, never on the user's own:
                          see references/unity-editor-workflow.md, "An agent's play mode runs on a copy of the saves"). Default Kit.AgentEvalAt.
@@ -72,6 +77,7 @@ STREAM_REACH_M = kitconfig.get_float("KIT_STREAM_REACH_M", 250)
 EYE_HEIGHT_M = kitconfig.get_float("KIT_EYE_HEIGHT_M", 1.7)
 ALLOWED_DIRTY = tuple(p.strip().replace("\\", "/") for p in kitconfig.get("KIT_ALLOWED_DIRTY", "").split(",") if p.strip())
 READY_LIMIT_S = kitconfig.get_int("KIT_READY_LIMIT_S", 900)
+SERVE_RUN_S = kitconfig.get_int("KIT_SERVE_RUN_S", 1500)
 WARM_WAIT_S = kitconfig.get_int("KIT_WARM_WAIT_S", 20)
 STAMP_KEY = kitconfig.get("KIT_AGENT_STAMP_KEY", "Kit.AgentEvalAt")
 BRIDGE_TIMEOUT_S = kitconfig.get_int("KIT_BRIDGE_TIMEOUT_S", 300)
@@ -427,6 +433,11 @@ def serve():
               f"{len(waiting)} request(s) wait in the queue; there is no batch fallback.")
         return 2
     b = Bridge(*ed)
+    playing = b.eval("return UnityEditor.EditorApplication.isPlaying.ToString();")
+    if "True" in str(playing):
+        print("the editor is in play mode: nothing served, the requests wait")
+        return 4
+    run_started = time.time()
     # An unfocused editor doesn't tick, so it never notices changed scripts: tests then run the old code ("no tests matched" for a
     # merged class). Keep it ticking (cheap), then ask for a refresh so merged code compiles before serving.
     b.run("editor", "set_auto_tick", "--enabled", "true", "--interval-ms", str(TICK_MS), timeout=PING_TIMEOUT_S)
@@ -470,6 +481,9 @@ def serve():
     order = [""] + sorted(k for k in groups if k)
     for key in order:
         if key not in groups:
+            continue
+        if key and time.time() - run_started > SERVE_RUN_S:
+            print(f"{SERVE_RUN_S} s into this run: {key} is left for the next one")
             continue
         switched = False
         if key and key != branch:
@@ -568,5 +582,23 @@ def main():
     return serve()
 
 
+def under_heavy_lock():
+    """Runs this script again under heavy.sh and returns its exit code; None when it already is, needn't be, or there's no heavy.sh."""
+    if os.environ.get("KIT_HEAVY_HELD") or (len(sys.argv) > 1 and sys.argv[1] in ("describe", "show", "--branch", "-h", "--help")):
+        return None
+    heavy = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "heavy.sh")
+    if not os.path.isfile(heavy):
+        return None
+    bash = kitconfig.get("KIT_BASH") or next((p for p in (r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe")
+                                              if os.path.exists(p)), "bash")
+    fwd = lambda path: os.path.abspath(path).replace("\\", "/")  # bash reads backslashes as escapes
+    env = dict(os.environ, KIT_HEAVY_MIN_FREE_MB=os.environ.get("KIT_HEAVY_MIN_FREE_MB", "0"))
+    return subprocess.call([bash, fwd(heavy), fwd(sys.executable), fwd(__file__)] + sys.argv[1:], env=env)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
+        sys.exit(0)
+    code = under_heavy_lock()
+    sys.exit(main() if code is None else code)

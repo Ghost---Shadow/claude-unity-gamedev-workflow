@@ -14,3 +14,4 @@
 - [ ] If the editor died: did you glance at its log above the crash line for a repeating line from our scripts, then reopen and redo, without a long hunt?
 - [ ] Do your EditMode tests run one class at a time (no whole-suite run, no main-scene test), with logic tests off the disk?
 - [ ] Did you stop every headless game copy you started, and open no windowed copy while the user is at the computer?
+- [ ] Main session: right after queuing, is `python tools/unity/request.py wait <ids...>` started **as a background job**, so the finish arrives as a notice, and is the unity-agent running? (A queued request sends no notice, and the service agent exits quietly on an empty queue.)
