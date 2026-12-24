@@ -4,8 +4,12 @@ tools/unity/offline_tests.py [Class ...] [--no-compile] [--forget] [--learn]
 Runs the EditMode tests that need no Unity engine without the editor, in about a minute: it compiles (compile_check.py --tests --force,
 which only reads the project, so the editor may be open) and then calls the test methods from a small .NET program (offline/Offline.cs).
 With no names it runs every class whose file names no engine object; with names, those classes. A test that turns out to call the engine
-kills its process: it is put on a list (kit-offline-<project>/engine.txt in the temp folder), left out from then on and counted as "needs
+is stopped and put on a list (kit-offline-<project>/engine.txt in the temp folder), left out from then on and counted as "needs
 the editor", never as passed. A class with a test over 6 s goes on slow.txt the same way and runs only when named.
+On Unity 7 a few engine calls that are only sums or settings (rotations, noise, PlayerPrefs, Animator.StringToHash, the language) are
+answered by offline/Engine.cs. Every run first checks its sums against answers a real editor gave (offline/engine_golden.txt) and stops
+if one differs; --golden asks the open editor again (after a Unity upgrade, or for a new sum: add it to offline/golden.cs too).
+--why counts which engine calls stopped the tests, most first: one call answered here can free many tests.
 --learn tries every EditMode class, whatever its file names, and remembers the ones that run whole (whole.txt); from then on the plain run
 tries them all too. With names, a class every test of which ran and passed is said to be "WHOLE". --forget empties the lists.
 This doesn't stand in for the queue's test runs: setup is run per test, [UnityTest] and [TestCaseSource] are left out ([Values] and [Range]
@@ -14,11 +18,14 @@ Settings: those of compile_check.py (UNITY_EXE, KIT_ASSEMBLY_PREFIX, KIT_TESTS_D
 separated by ;) that fail outside the editor for want of it, not for a fault.
 """
 import argparse
+import collections
 import concurrent.futures
 import ctypes
 import glob
+import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +37,8 @@ BUILT = compile_check.OUT
 OUT = os.path.join(tempfile.gettempdir(), os.path.basename(BUILT).replace("kit-compile-", "kit-offline-"))
 ENGINE = os.path.join(OUT, "engine.txt")
 SLOW = os.path.join(OUT, "slow.txt")
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "offline")
+GOLDEN = os.path.join(HERE, "engine_golden.txt")
 WHOLE = os.path.join(OUT, "whole.txt")
 TESTS = os.path.join(compile_check.PROJECT, "Assets", *compile_check.TESTS_DIR.split("/"), "EditMode")
 SHARDS, SECONDS = 4, 100
@@ -65,11 +74,12 @@ def prepare():
     framework = sorted(glob.glob(os.path.join(sdk, "shared", "Microsoft.NETCore.App", "*")))[-1]
     refs = [f for f in glob.glob(os.path.join(framework, "*.dll"))
             if re.match(r"(System|mscorlib|netstandard|Microsoft\.Win32)", os.path.basename(f)) and "Native" not in f]
-    r = subprocess.run([dotnet, csc, "-nologo", "-langversion:latest", "-warn:0", "-out:" + os.path.join(OUT, "Offline.dll")]
-                       + ["-r:" + f for f in refs] + [os.path.join(os.path.dirname(os.path.abspath(__file__)), "offline", "Offline.cs")],
+    r = subprocess.run([dotnet, csc, "-nologo", "-langversion:latest", "-warn:0", "-unsafe", "-out:" + os.path.join(OUT, "Offline.dll")]
+                       + ["-r:" + f for f in refs] + [os.path.join(HERE, "Offline.cs"), os.path.join(HERE, "Engine.cs")],
                        capture_output=True, text=True)
     if r.returncode:
         sys.exit("OFFLINE FAILED: the runner didn't compile\n" + r.stdout[-2000:])
+    shutil.copy(GOLDEN, OUT)
     version = os.path.basename(framework)
     with open(os.path.join(OUT, "Offline.runtimeconfig.json"), "w") as f:
         f.write('{"runtimeOptions":{"tfm":"net%s","framework":{"name":"Microsoft.NETCore.App","version":"%s"}}}'
@@ -89,7 +99,7 @@ def prepare():
 def shard(dotnet, i, classes, engine, end, each):
     """Runs its classes to the end, starting again past each test that brings the process down. (the runner's last line, or why it stopped)"""
     key = os.path.join(OUT, f"shard{i}")
-    crashed = set()
+    crashed, rounds = set(), 0
     while True:
         done = lines(key + ".ok") | lines(key + ".eng") | lines(key + ".slow") | {x.split("|")[0] for x in lines(key + ".fail")}
         with open(key, "w", encoding="utf-8") as f:
@@ -103,10 +113,20 @@ def shard(dotnet, i, classes, engine, end, each):
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
         except subprocess.TimeoutExpired:
             return "out of time", crashed
+        if "STAND-INS WRONG" in r.stdout:
+            sys.exit("OFFLINE FAILED: " + r.stdout[:6000])
         if "passed " in r.stdout:
+            settled = lines(key + ".ok") | lines(key + ".eng") | {x.split("|")[0] for x in lines(key + ".fail")}
+            rounds += 1
+            if lines(key + ".again") - settled and rounds < 4:  # failed after another was stopped halfway: again, with those left out
+                continue
             return "done", crashed
         with open(key + ".now", encoding="utf-8") as f:
             crashed.add(f.read().split("\n")[-2])
+        frames = [x.strip()[3:].split("(")[0] for x in r.stderr.split("\n") if x.strip().startswith("at ")]
+        with open(key + ".died", "a", encoding="utf-8") as f:  # .NET says on its way down what it was calling
+            f.write("|".join([f"died {len(crashed)}", next((x for x in frames if x.startswith("Unity") and not re.search(r"Bindings|cctor", x)), "(nothing said)"),
+                              next((x for x in frames if x.startswith(compile_check.PREFIX)), "-")]) + "\n")
 
 
 def main():
@@ -116,7 +136,19 @@ def main():
     parser.add_argument("--forget", action="store_true")
     parser.add_argument("--learn", action="store_true", help="tries every EditMode class, whatever it names, and remembers what each needs")
     parser.add_argument("--seconds", type=int, default=0)
+    parser.add_argument("--why", action="store_true", help="counts what the tests that needed the engine asked it for, trying again those known to need it")
+    parser.add_argument("--golden", action="store_true", help="asks the open editor again for the answers offline/Engine.cs is checked against")
     args = parser.parse_args()
+    if args.golden:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "service"))
+        import serve
+        said = serve.unquote(serve.Bridge(*serve.editor()).eval(io.open(os.path.join(HERE, "golden.cs"), encoding="utf-8").read().split("\n", 1)[1], timeout=60))
+        said = said.replace("\\n", "\n")
+        if said.count("|") < 800:
+            sys.exit("OFFLINE FAILED: the editor's answer isn't one: " + said[:600])
+        with io.open(GOLDEN, "w", encoding="utf-8", newline="\n") as f:
+            f.write(said)
+        sys.exit(print(said.count("\n"), "answers written to", GOLDEN))
     os.makedirs(OUT, exist_ok=True)
     for known in (ENGINE, SLOW, WHOLE):
         if args.forget and os.path.exists(known):
@@ -128,8 +160,9 @@ def main():
     if os.name == "nt":
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)  # inherited: a crash ends its process at once, with no report
     dotnet = prepare()
+    os.environ["KIT_OFFLINE_PREFIX"] = compile_check.PREFIX  # whose stack frames are the project's own
     # A class with a test over the quick limit (they build a whole world) is left out of the quick run and run when it's named.
-    known_slow, engine = lines(SLOW), lines(ENGINE)
+    known_slow, engine = lines(SLOW), set() if args.why else lines(ENGINE)
     learnt = {x.split("|")[0] for x in lines(WHOLE)}
     classes = args.classes or sorted((set(candidates(args.learn or bool(learnt))) | learnt) - known_slow)
     seconds = args.seconds or (420 if args.learn else SECONDS)
@@ -139,11 +172,15 @@ def main():
                              range(min(SHARDS, len(classes)))))  # a part with no class would run them all
     found = lambda end: set().union(*(lines(p) for p in glob.glob(os.path.join(OUT, "shard?" + end))))
     # Failing for want of the editor, which only what they say tells: no log scope, no assets to look through, no HDRP tools loaded.
-    wants = {x for x in found(".fail") if re.search(r"No log scope is available|No render pipeline's editor tools", x) or x.split("|")[0] in EDITOR}
+    wants = {x for x in found(".fail") if re.search(r"No log scope is available|_BindingsFunctionPointers' threw|No render pipeline's editor tools", x) or x.split("|")[0] in EDITOR}
     failed = found(".fail") - wants
+    failed |= {x + "|not settled|it failed after another test was stopped halfway, and wasn't asked again" for x in
+               found(".again") - found(".ok") - found(".eng") - {x.split("|")[0] for x in found(".fail")}}
     passed = found(".ok") - {x.split("|")[0] for x in found(".fail")}
     engine |= {x.split("|")[0] for x in wants}
     engine |= found(".eng").union(*(c for _, c in ends))
+    if args.why:
+        engine |= lines(ENGINE) - passed  # those not reached this time are still known
     with open(ENGINE, "w", encoding="utf-8") as f:
         f.write("\n".join(sorted(engine)))
     # The classes with nothing left for the editor: what a request for them can be answered with at once (service/serve.py).
@@ -171,6 +208,16 @@ def main():
     stopped = sum(end != "done" for end, _ in ends)
     print(f"{len(passed)} test methods passed, {len(failed)} failed, {len(owed)} need the editor, in {time.time() - start:.0f} s"
           + (f"; {stopped} of {len(ends)} parts ran out of time: run it again, it goes on from what it learned" if stopped else ""))
+    if args.why:
+        asked = [x.split("|") for x in list(found(".why")) + [y for q in glob.glob(os.path.join(OUT, "shard?.died")) for y in lines(q)]]
+        died = set().union(*(c for _, c in ends))
+        for title, i in (("asked the engine for", 1), ("from", 2)):
+            print(f"-- {title} (tests, most first)")
+            for what, n in collections.Counter(x[i] for x in asked if len(x) > i).most_common(40):
+                print(f"{n:5}  {what[:150]}")
+        print(f"-- {len(died)} brought the process down")
+        for x in sorted(died)[:40]:
+            print("       " + x)
     if not passed and not failed and not owed:
         sys.exit("OFFLINE FAILED: nothing ran")
     print("OFFLINE FAILED" if failed else "OFFLINE NOT FINISHED" if stopped else "OFFLINE OK")

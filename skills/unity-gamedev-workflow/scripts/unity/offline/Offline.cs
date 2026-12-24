@@ -13,6 +13,13 @@ static class Offline
         }
         return false;
     }
+    // What of the engine a test asked for, and which line of ours asked: the innermost exception's first frame, and its first of ours.
+    static string Asked(Exception e)
+    {
+        while (e.InnerException != null) e = e.InnerException;
+        var at = (e.StackTrace ?? "").Split('\n').Select(x => x.Trim()).Where(x => x.StartsWith("at ")).Select(x => x.Substring(3).Split('(')[0]).ToArray();
+        return (at.FirstOrDefault() ?? e.GetType().Name + " " + e.Message.Split('\n')[0].Trim()) + "|" + (at.FirstOrDefault(x => x.StartsWith(Stand.Ours_)) ?? "-");
+    }
     // A test's cases from its parameters' [Values] and [Range], every combination as NUnit makes them; one empty case with no
     // parameters; null where a parameter's values can't be told ([ValueSource], [Random], or none given).
     static List<object[]> Combined(MethodInfo m)
@@ -40,11 +47,18 @@ static class Offline
         var where = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var l in File.ReadAllLines(a[1])) if (File.Exists(l)) where.TryAdd(Path.GetFileNameWithoutExtension(l), l);
         AssemblyLoadContext.Default.Resolving += (c, n) => where.TryGetValue(n.Name, out var p) ? c.LoadFromAssemblyPath(p) : null;
+        // The engine's sums and settings we answer ourselves (Engine.cs), once they agree with what the editor said.
+        {
+            var golden = Path.Combine(Path.GetDirectoryName(typeof(Offline).Assembly.Location), "engine_golden.txt"); var wrong = Stand.Check(golden);
+            if (wrong.Count > 0) { Console.WriteLine($"STAND-INS WRONG: {wrong.Count} answers of Engine.cs aren't the editor's"); foreach (var w in wrong.Take(40)) Console.WriteLine("  " + w); return 3; }
+            var no = Stand.Hook(n => where.TryGetValue(n, out var at) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(at) : null);
+            if (no != null) Console.WriteLine("no stand-ins for the engine here (another Unity version?): " + no); // the tests that want them then need the editor, as before
+        }
         var only = a.Length > 2 && a[2] != "" ? new HashSet<string>(a[2].Split(';')) : null;
         var skipm = a.Length > 4 && File.Exists(a[4]) ? new HashSet<string>(File.ReadAllLines(a[4])) : new HashSet<string>(); double cap = a.Length > 3 ? double.Parse(a[3]) : 60; var all = Stopwatch.StartNew();
         Type[] types; var asm = AssemblyLoadContext.Default.LoadFromAssemblyPath(a[0]);
         try { types = asm.GetTypes(); } catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); Console.WriteLine("types not loaded: " + e.LoaderExceptions.Length); }
-        int pass = 0, eng = 0, fail = 0, skip = 0, slow = 0; var slowOnce = new HashSet<string>(); var whole = new List<string>(); var bad = new List<string>(); int left = 0;
+        bool stuck = false; int pass = 0, eng = 0, fail = 0, skip = 0, slow = 0; var slowOnce = new HashSet<string>(); var whole = new List<string>(); var bad = new List<string>(); int left = 0;
         var F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         foreach (var t in types.Where(t => t.IsClass && !t.IsAbstract && !t.ContainsGenericParameters).OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
@@ -76,12 +90,21 @@ static class Offline
                         finally { foreach (var s in ms.Where(x => Has(x, "TearDownAttribute"))) try { s.Invoke(s.IsStatic ? null : o, null); } catch (Exception e) { ex ??= e; } }
                         done = true;
                     }) { IsBackground = true };
-                    th.Start(); th.Join(a.Length > 5 ? int.Parse(a[5]) * 1000 : 6000);
+                    Stand.Stuck = null; th.Start(); var since = Stopwatch.StartNew(); int most = a.Length > 5 ? int.Parse(a[5]) * 1000 : 6000;
+                    while (!th.Join(5) && Stand.Stuck == null && since.ElapsedMilliseconds < most) { }
+                    if (Stand.Stuck != null)
+                    {
+                        eng++; stuck = true;
+                        if (a.Length > 4) { File.AppendAllText(a[4] + ".eng", t.Name + "." + m.Name + "\n"); File.AppendAllText(a[4] + ".why", t.Name + "." + m.Name + "|" + Stand.Stuck + "\n"); }
+                        break;
+                    }
                     while (ex is TargetInvocationException && ex.InnerException != null) ex = ex.InnerException;
                     if (!done) { slow++; slowOnce.Add(t.Name); if (a.Length > 4) File.AppendAllText(a[4] + ".slow", t.Name + "." + m.Name + "\n"); bad.Add($"SLOW {t.Name}.{m.Name}"); }
                     else if (ex == null || ex.GetType().Name == "SuccessException") { pass++; if (a.Length > 4) File.AppendAllText(a[4] + ".ok", t.Name + "." + m.Name + "\n"); }
                     else if (ex.GetType().Name is "IgnoreException" or "InconclusiveException") skip++;
-                    else if (Engine(ex)) { eng++; if (a.Length > 4) File.AppendAllText(a[4] + ".eng", t.Name + "." + m.Name + "\n"); }
+                    else if (Engine(ex)) { eng++; if (a.Length > 4) { File.AppendAllText(a[4] + ".eng", t.Name + "." + m.Name + "\n"); File.AppendAllText(a[4] + ".why", t.Name + "." + m.Name + "|" + Asked(ex) + "\n"); } }
+                    // A test stopped halfway leaves what it changed: one that fails after it is asked again in a process of its own.
+                    else if (stuck) { if (a.Length > 4) File.AppendAllText(a[4] + ".again", t.Name + "." + m.Name + "\n"); break; }
                     else { fail++; if (a.Length > 4) File.AppendAllText(a[4] + ".fail", $"{t.Name}.{m.Name}|{ex.GetType().Name}|{ex.Message.Trim().Replace("\r", "").Replace("\n", " / ")}\n"); bad.Add($"FAIL {t.Name}.{m.Name}: {ex.GetType().Name}: {ex.Message.Trim().Split('\n')[0]}"); }
                 }
             }

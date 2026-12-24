@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- **`scripts/unity/offline_tests.py` runs many more tests without the editor (Unity 7).** A few engine calls that are only sums or settings (rotations, noise, `PlayerPrefs`, `Animator.StringToHash`, the language) are answered by `offline/Engine.cs`, and every run first checks those sums against answers a real editor gave (`offline/engine_golden.txt`; `--golden` asks again). A test that asks for anything else is stopped alone, not the whole process, so trying every test takes seconds. In the source project: 1,793 to 2,238 test methods, 7 minutes to 22 s. On an older Unity it runs as before.
+- **`--why`** counts which engine calls stop the tests that still need the editor. Look there before splitting tests by hand.
+
 ## 0.5.0
 
 - **New `scripts/unity/offline_tests.py`:** the EditMode tests that need no engine run without the editor in about a minute, beside an open one. It learns which tests do need it and never counts those as passed. The commit and agent wrap-up checklists ask for it.
