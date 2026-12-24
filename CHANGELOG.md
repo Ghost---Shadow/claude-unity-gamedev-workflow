@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- **New `scripts/unity/offline_tests.py`:** the EditMode tests that need no engine run without the editor in about a minute, beside an open one. It learns which tests do need it and never counts those as passed. The commit and agent wrap-up checklists ask for it.
+- **New `scripts/blender/check_inside_out.py`:** finds pieces of models turned inside out (`--fix` turns them). The after-screenshot and wrap-up checklists ask for it.
+- **New `scripts/unity/foot_speed.py`:** measures sliding feet in the open editor without play mode.
+- **`editor_tests.py`:** says how many tests checked nothing (skipped, inconclusive) and why.
+- **Agents' knowledge in two files:** `knowledge.md` is a page of the rules in force, read whole and under 12 KB; `history.md` holds each task's notes and is searched, not read. The brief, common knowledge, wrap-up list and agent-start hook say so.
+- **Checklists:** one picture per image, never a contact sheet; the editor log's exceptions first at week start.
+
 ## 0.4.0
 
 A week of the source project's process changes.

@@ -2,7 +2,7 @@
 
 # Common knowledge and mistakes (every builder)
 
-**Your start: read this file (its first section, the rules every agent follows, first), then `docs/agents/builder-brief.md`, then `docs/agents/<your-area>/knowledge.md`, then pick up your ticket.** The agent-start hook (`tools/hooks/checklists.py agent-start`) names these three and hands you the rules, so a brief only gives the ticket, in the user's own words, and what is particular to it. Questions for the user: put them in your report (or send a message to the main session); the main session asks the user and answers you. Do not stop to wait: take the sensible default, say so, and go on.
+**Your start: read this file (its first section, the rules every agent follows, first), then `docs/agents/builder-brief.md`, then `docs/agents/<your-area>/knowledge.md`, then pick up your ticket.** If the area has a `history.md`, grep it for the names in your ticket: it holds what was tried before. The agent-start hook (`tools/hooks/checklists.py agent-start`) names these three and hands you the rules, so a brief only gives the ticket, in the user's own words, and what is particular to it. Questions for the user: put them in your report (or send a message to the main session); the main session asks the user and answers you. Do not stop to wait: take the sensible default, say so, and go on.
 
 *Read with `builder-brief.md`. What several agents' knowledge files had in common, and the onboarding critiques' points no single area owns. An area's own facts stay in `docs/agents/<area>/knowledge.md`. One line per lesson, with its reason. Add a line each time an agent is sent back for the same cause twice. Replace the `<...>` placeholders with your project's own names (this kit's own lessons are kept as they are).*
 
@@ -59,6 +59,8 @@ The standing rules, for every agent and every brief. A brief doesn't repeat them
 - Python on Windows: open with `newline=''` (and `encoding="utf-8-sig"` where a file has a BOM) or a rewrite flips line endings and makes a whole-file diff. Check `git diff --stat` for whole-file changes.
 - A path test for "not the main checkout" cannot be a string prefix: worktrees may live under the main checkout (`.claude/worktrees`).
 - `compile_check.py` can die of memory while a batch Unity holds several GB: wait for it, do not retry in a loop.
+- `python tools/unity/offline_tests.py [Class ...]` runs the EditMode tests that need no engine without the editor (seconds, after compiling): run it before you queue tests. What it lists as "needs the editor" still goes to the queue. Write a rule's test so it can run there: call the logic, no `GameObject`, no `Application.dataPath`.
+- Never seed, pick or place from `string.GetHashCode()`, nor sort by an object's instance or entity id: both can change at every launch and differ between co-op partners. Use a hash of your own and an order by name and place; `FindObjectsByType` promises no order either.
 
 ### Unity and C#
 - **Never set `transform.position` (or `rotation`) on a moving thing with a collider** (an enemy, a boss, a pushed prop, a perched bird). It teleports past walls, skips contacts, and a sweep cast that starts inside a collider misses it. Move it with a `CharacterController.Move`, or a kinematic `Rigidbody.MovePosition`/`MoveRotation` in `FixedUpdate`. Spawning and editor placement are the only exceptions. A test that scans the sources for position writes on collider-carrying movers keeps it out.

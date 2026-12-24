@@ -66,6 +66,7 @@ MAX_ERRORS_SHOWN = 40
 MAX_WARNINGS_SHOWN = 200
 RUNTIME = PREFIX + ".Runtime"
 EDITOR = PREFIX + ".Editor"
+OUT = os.path.join(tempfile.gettempdir(), "kit-compile-" + re.sub(r"[^A-Za-z0-9_.-]", "_", NAME))  # offline_tests.py reads what is built here
 
 
 def dotnet_sdk_dir():
@@ -201,7 +202,7 @@ def main():
     if not args.force and os.path.exists(os.path.join(PROJECT, "Temp", "UnityLockfile")):
         sys.exit("COMPILE REFUSED: Unity has this project open (Temp/UnityLockfile exists). Compile through the open editor instead "
                  "(references/unity-editor-workflow.md section 2); after a crash that left the file behind, run again with --force.")
-    out = os.path.join(tempfile.gettempdir(), "kit-compile-" + re.sub(r"[^A-Za-z0-9_.-]", "_", NAME))
+    out = OUT
     os.makedirs(out, exist_ok=True)
     lock()
     try:

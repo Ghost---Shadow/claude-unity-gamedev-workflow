@@ -1,6 +1,6 @@
 {
   "name": "unity-gamedev-workflow",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Set up and run a Unity game project with Claude Code: editor bridge, async screenshot and test queue, agents and worktrees, heavy-job locking, playtest and human-review loops, yes/no checklists shown by hooks, coordinator notes kept in the repo.",
   "author": { "name": "Souradeep Nanda" },
   "homepage": "https://github.com/Ghost---Shadow/claude-unity-gamedev-workflow",

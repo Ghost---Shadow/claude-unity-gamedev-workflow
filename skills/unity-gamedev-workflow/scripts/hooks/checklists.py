@@ -126,7 +126,8 @@ def start_docs(session, agent_type):
     return ("Before anything else, read these three, in this order: docs/agents/common-knowledge-and-mistakes.md, "
             "docs/agents/builder-brief.md, " + knowledge
             + (" (it may not exist yet: then you start it at your wrap-up)" if area else "")
-            + ". Your brief then gives your ticket, with the user's own words.")
+            + ". Then grep the area's history.md, if it has one, for the names in your ticket (what was tried before; don't read it through). "
+            "Your brief then gives your ticket, with the user's own words.")
 
 
 def main(mode):

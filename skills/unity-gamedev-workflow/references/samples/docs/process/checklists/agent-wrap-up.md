@@ -6,6 +6,7 @@ A hook (`tools/hooks/agent_exit_checklist.py`, on SubagentStop) shows this list 
 
 - [ ] **Placed something?** If so: did you stand at it, and is it clear of every door, path and neighbour, sitting on what's under it?
 - [ ] **A new body or model?** If so: does it show at the right size, in a picture from the front and the side, with no second copy drawn?
+- [ ] A new or changed model: does `python tools/blender/check_inside_out.py <its name>` end in INSIDE OUT OK, and do a walker's feet keep the ground (`python tools/unity/foot_speed.py <prefab> <speeds>`)?
 - [ ] **Changed the generated world?** (a planner, a baker, a rebuild step.) If so: did you run your project's snapshot or landmark check on main and on your branch, the last run after your last commit, and paste the diff's summary into your report with every line explained (what moved, appeared or went, and the user's words that asked for it)? Something you didn't mean to touch is a bug, not noise.
 - [ ] **Asked before?** If so: does it have a test that fails if it comes back?
 - [ ] **A prompt or a menu?** If so: does it work on every input device the game supports, can the whole of each button be clicked, and is it gone when it isn't needed?
@@ -16,6 +17,7 @@ A hook (`tools/hooks/agent_exit_checklist.py`, on SubagentStop) shows this list 
 ## Proof
 
 - [ ] Do the tests for what you changed pass (queued, served by the unity-agent), as EditMode logic tests, not full-scene tests?
+- [ ] Does `python tools/unity/offline_tests.py` end `OFFLINE OK` (every test that needs no engine, about a minute)? It holds the guards a small change breaks unseen.
 - [ ] Is there an after picture of every visible fix (a before/after pair), named as the brief says?
 - [ ] Have you looked at each picture yourself, and does your report say what it shows?
 
@@ -25,7 +27,7 @@ A hook (`tools/hooks/agent_exit_checklist.py`, on SubagentStop) shows this list 
 - [ ] Is play off, the main scene open and not dirty, the saves-copy state erased, the heavy lock released and every temporary object destroyed?
 - [ ] **The generated indexes remade?** The hook runs `python tools/index/generate-onboarding.py` in your worktree and hands you the diff: are the changed index files committed (never `todo-status.md`), and is the diff in your report? Is each missing `// Purpose:` line it names fixed?
 - [ ] **Your onboarding critique written?** Is `docs/onboarding-critiques/<you>-<date>.md` there: where the brief, onboarding or the tools cost you time (or one line saying nothing did)?
-- [ ] **Your knowledge written?** Is `docs/agents/<you>/knowledge.md` up to date: where things live, and the traps you hit?
+- [ ] **Your knowledge written?** Are your task's notes at the end of `docs/agents/<you>/history.md` (searched, not read), and any rule that outlives the task in `docs/agents/<you>/knowledge.md`, still a page under 12 KB with nothing untrue left in it?
 - [ ] Does your report have one line per item (done, or couldn't and why), anything broken you saw, and anything you added (console commands, tools)? (The coordinator sees only your last message: repeat the whole report.)
 
 ## Cost (answer for what you added)

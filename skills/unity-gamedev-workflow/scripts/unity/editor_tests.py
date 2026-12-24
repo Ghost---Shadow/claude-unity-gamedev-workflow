@@ -122,7 +122,7 @@ def main():
         if not ready():
             print("The editor didn't come back after the refresh.")
             return 2
-    passed = failed = 0
+    passed = failed = notrun = 0
     bad = False
     for name in args.classes:
         text = cli("test", "run", "--filter", name, "--timeout", str(TEST_TIMEOUT_S))
@@ -135,10 +135,14 @@ def main():
         f = [r for r in rows if r["status"] not in ("Passed", "Skipped", "Ignored", "Inconclusive")]
         passed += p
         failed += len(f)
-        print(f"{name}: {p} passed, {len(f)} failed of {len(rows)}")
+        idle = [r for r in rows if r["status"] in ("Skipped", "Ignored", "Inconclusive")]
+        notrun += len(idle)
+        print(f"{name}: {p} passed, {len(f)} failed of {len(rows)}" + (f", {len(idle)} NOT CHECKED" if idle else ""))
+        for why in sorted({(r.get("message") or "no reason given").strip()[:200] for r in idle}):  # said, not hidden
+            print(f"  not checked: {why}")
         for r in f:
             print(f"  FAIL {r['fullName']}: {(r.get('message') or '').strip()[:400]}")
-    print(f"TOTAL: {passed} passed, {failed} failed")
+    print(f"TOTAL: {passed} passed, {failed} failed" + (f", {notrun} not checked" if notrun else ""))
     return 1 if failed or bad else 0
 
 
