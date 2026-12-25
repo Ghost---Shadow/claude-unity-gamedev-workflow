@@ -6,7 +6,7 @@
 
 *What to build next, and only that, as boxes to tick.*
 
-- **Built:** `todo-done.md`.
+- **Built:** `todo-done.md` lists the weeks' files, `docs/archive/todo-done-YYYYMMDD.md`.
 - **On hold, waiting or parked:** `todo-later.md`.
 - **For a human:** `todo-human.md`.
 - **Waiting for triage:** `playtest-issues.md` (the user's own notes; never edited by agents).
@@ -37,7 +37,7 @@ Project-wide rules that apply to every box go here as one line each (for example
   - *Watch (F-NN):* a predicted playtest note, in the user's voice, with the line that answers it ("It floats on the slope": every new thing sits on the ground, a test runs the float finder over the yard).
 - [ ] **[tweak]** The pad's buttons clash (`<report-id>`).
   - **Decide: one job for each button.** The options in one line each. **Default (taken unless the user says otherwise):** option 1, because ... *Decided (the user, `<date>`): ...* (add this once they answer; leave the default until then.)
-- [x] **[tweak]** A finished box keeps its place until the coordinator moves it to `todo-done.md`. *(done: `<hash>`: one line of how)*
+- [x] **[tweak]** A finished box keeps its place until the week's end, when it moves to the week's own `docs/archive/todo-done-YYYYMMDD.md`. *(done: `<hash>`: one line of how)*
 
 ### NNc. Numbered gates (a pattern found by the forecast, applying to many boxes)
 - [ ] **Gate 1: everything placed is on the ground, clear of doors and roads.** Every box that places a thing runs the float and overlap finders; a thing that fails is not done.

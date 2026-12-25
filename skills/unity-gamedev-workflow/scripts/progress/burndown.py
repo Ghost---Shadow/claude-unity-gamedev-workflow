@@ -83,7 +83,7 @@ def git(*args):
 
 def last_commit_per_day():
     days = {}
-    for line in git("log", "--format=%H %ad", "--date=short", "--", "todo.md", "todo-done.md", "todo-later.md").splitlines():
+    for line in git("log", "--format=%H %ad", "--date=short", "--", "todo.md", "todo-done.md", "todo-later.md", "docs/archive/todo-done-*.md").splitlines():
         sha, day = line.split()
         days.setdefault(day, sha)  # newest first, so the first seen is the day's last
     return sorted(days.items())
@@ -92,7 +92,7 @@ def last_commit_per_day():
 def count(sha):
     todo = git("show", f"{sha}:todo.md")
     done = git("show", f"{sha}:todo-done.md")
-    # Older sections of todo-done.md get archived to docs/archive/todo-done-*.md: they still count as built.
+    # Each week's done boxes are in their own docs/archive/todo-done-*.md.
     for path in git("ls-tree", "--name-only", sha, "docs/archive/").split():
         if os.path.basename(path).startswith("todo-done"):
             done += git("show", f"{sha}:{path}")

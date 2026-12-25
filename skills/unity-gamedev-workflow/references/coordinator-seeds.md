@@ -52,7 +52,7 @@ metadata:
 
 **How to apply:** go down `docs/process/checklists/week-start.md` at the first session of the week (the SessionStart hook shows it on `KIT_WORK_DAY`) and `week-wrap-up.md` at its end. In short:
 - Week start: the next numbered section in `todo.md` (priority bullets first, last week's open boxes referenced by id, none moved), usage read, estimates in usage-limit percentages, the playtest ritual if notes came in, **the onboarding critiques triaged** (every file in `docs/onboarding-critiques/` read: onboarding points into `docs/agents/`, game issues into the week's todo section, tool asks into `docs/refactoring-opportunities/`, then the triaged files deleted, never the folder or its README), **the burn-down regenerated** (`python tools/progress/burndown.py`, committed with its charts).
-- Week wrap-up: every box ticked with its note or carried by a reference line, human review complete, the burn-down regenerated again, ticked boxes moved word for word to `todo-done.md`.
+- Week wrap-up: every box ticked with its note or carried by a reference line, human review complete, the burn-down regenerated again, ticked boxes moved word for word to the week's own `docs/archive/todo-done-YYYYMMDD.md`.
 ```
 
 ### dont-ask-assume-and-go
@@ -190,7 +190,7 @@ metadata:
 - `todo.md`: only what is next, as `- [ ]` boxes in build order, grouped in numbered sections (one section per playtest or plan). Each box starts with a tag (**[bug]**, **[tweak]**, **[later]**, **[priority]**) and quotes the user's own words.
 - Pick by how cheap and sure the win is (lowest hanging fruit first), unless the user has set a week mode (for example "bug bash and tweaks only") or a Priority list: Priority bullets are built first, refactors included.
 - Choices are **Decide:** boxes with a default. Take the default, record why, treat it as changeable.
-- Tick `[x]` during the week with a short "(done: <commit>: what)" note. Move ticked work word for word to `todo-done.md` under its section number at the week's end or now and then, to keep the todo short.
+- Tick `[x]` during the week with a short "(done: <commit>: what)" note. At the week's end `tools/process/move_done.py` moves ticked work word for word to `docs/archive/todo-done-YYYYMMDD.md` (one file a week), to keep the todo short.
 - Big work (new systems, large content) stays in `todo-later.md` until it is the cheapest thing left. Parked work goes there too.
 - `todo-human.md`: steps only the user can do (store agreements, payments, tax/ID/bank, art they must approve).
 - `playtest-issues.md` is the user's own list. Triage it into a numbered `todo.md` section. Never edit or commit it unless they ask.
@@ -813,7 +813,7 @@ The user taught this as a ritual to be followed every playtest: a loop in which 
 - Predictions go in `docs/playtest-forecast.md` as lettered rounds, never in `playtest-issues.md` (the user's own). Check each candidate against the code first and drop what is already handled. (sample: references/samples/docs/playtest-forecast.md)
 - When a new list lands: score the old forecast against the real notes first, then add the list to the pairs, then triage into a numbered todo section.
 - Triage: read each note's report folder (`picture.png`, `details.txt`: place, game state, what is in the picture) before building; two notes that disagree, the later wins; then triage the editor/player log (count error sources). A "Reloading assemblies" line after entering Play means later bugs may be phantoms.
-- Report folders are purged once their box reaches `todo-done.md`.
+- Report folders are purged once their box reaches a week's done file.
 - Never mix predictions into the user's notes. Never add features a forecast only wishes for (no-unasked-features).
 - Only the first real list scores the first forecast; with no history yet, start by pairing from the first playtest.
 ```

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- **A done file a week:** at the week's end `scripts/process/move_done.py` moves the finished work into its own `docs/archive/todo-done-YYYYMMDD.md`, and `todo-done.md` is just the list of them, so `todo.md` stays small. It also takes ticked boxes under an open one and sections with nothing left open. The week wrap-up checklist does the move, the week start one checks it was done. `KIT_DONE_HEADING` is gone; `KIT_ARCHIVE_DIR` is new. An old `todo-done.md` holding boxes: split it by hand into `docs/archive/todo-done-YYYYMMDD.md` files first, as `--apply` rewrites it.
+
 ## 0.7.0
 
 - **New `scripts/blender/mend_skin_tears.py`:** finds skin that tears as a rigged model moves, in every clip, and smooths the weights only there; its far versions too (`--check` only measures).

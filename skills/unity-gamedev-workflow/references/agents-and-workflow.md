@@ -77,7 +77,7 @@ Master merges, in this order:
 
 Five files, never more:
 - `todo.md`: **only what is next**, as `- [ ]` boxes in build order, lowest-hanging fruit first. Tags: `bug`, `tweak`, `later`, `priority`. A section per playtest, numbered (`## NN ...`), with the report ids the boxes cite. `Decide` boxes carry a default so work goes on without an answer (do not add a `Decide` for a feature the user did not name).
-- `todo-done.md`: ticked boxes move here every so often. Keeps `todo.md` short.
+- `docs/archive/todo-done-YYYYMMDD.md`: one file a week; the week's ticked boxes move there at its end, so `todo.md` stays short. `todo-done.md` is the list of them.
 - `todo-later.md`: big work parked, with why it is parked.
 - `todo-human.md`: the user's own steps (store forms, payments, tax, anything only they can do), kept in one place so nothing hides in the agent todo.
 - `playtest-issues.md`: **the user's notes, theirs alone**. Never edit or commit it unasked. Triage it into a numbered `todo.md` section; cite by report id, never by line number (lines move).
@@ -89,7 +89,7 @@ Five files, never more:
 
 **Week rituals** (`week-start.md`, `week-wrap-up.md`; the week-start list is shown by the hook on `KIT_WORK_DAY`):
 - Week start: the next numbered section (priority bullets first, last week's open boxes referenced by id, none moved); **triage the onboarding critiques**: every file in `docs/onboarding-critiques/` is read, onboarding points go into `docs/agents/` (every-agent ones into common-knowledge's rules or a checklist), game issues into the week's todo section, tool and refactoring asks into `docs/refactoring-opportunities/`, and the triaged files are deleted (the folder, its README and the step stay); **regenerate the burn-down** (`python tools/progress/burndown.py`).
-- Week wrap-up: boxes ticked or carried by reference, human review complete, the burn-down regenerated again once the week's boxes are ticked, ticked boxes moved to `todo-done.md` with `tools/process/move_done.py` (it first stamps each open box left in a part-done section with its id, "12b-3: ...", so ids hold).
+- Week wrap-up: boxes ticked or carried by reference, human review complete, the burn-down regenerated again once the week's boxes are ticked, ticked boxes moved to the week's own `docs/archive/todo-done-YYYYMMDD.md` with `tools/process/move_done.py` (it first stamps each open box left in a part-done section with its id, "12b-3: ...", so ids hold).
 - `tools/progress/burndown.py` draws the open-box burn-down from the git history of the todo files, the playtest notes per week with a moving average (the mean of the last `KIT_BURNDOWN_WINDOW` weekly points), and an ETA that counts only the user's working days (`KIT_WORK_DAY`); boxes per note are counted from `playtest-issues.md` as it stood when the playtest's section was written (the file is emptied afterwards). It embeds the charts in the README.
 
 ## 8. The playtest ritual

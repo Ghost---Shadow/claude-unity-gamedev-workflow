@@ -1,12 +1,9 @@
-*Sample from the unity-gamedev-workflow kit: adapt to your project.*
+*Sample from the unity-gamedev-workflow kit: `tools/process/move_done.py --apply` writes this file; never edit it by hand.*
 
-# <Project>: Done
+# Done
 
-What is built, kept for reference: where each thing lives, its console commands, its tests and its gotchas. What to build next is in `todo.md`; what is on hold is in `todo-later.md`. Older entries are archived in `docs/archive/todo-done-to-<date>.md`.
+What's built, by the week it was finished in: one file a week in `docs/archive/`, moved there word for word at the week's end. What to build next is in `todo.md`; what's on hold is in `todo-later.md`.
 
-## Built since playtest NN
-
-### Moved from todo.md, `<date>`
-
-#### NNb. A feature area
-- [x] **The box's title** (`<report-id>`). *(`<date>`, `<hash>`: where it lives, the test that covers it, any gotcha)*
+| Week from | Boxes | Sections |
+|---|---|---|
+| [YYYY-MM-DD](docs/archive/todo-done-YYYYMMDD.md) | NN | NN, NN |
