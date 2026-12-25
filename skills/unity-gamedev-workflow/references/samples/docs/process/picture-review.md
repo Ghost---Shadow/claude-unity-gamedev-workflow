@@ -14,6 +14,12 @@ A test tier between the code tests (EditMode) and the user's playtests: fixed vi
 
 Every view is an edit-mode shot through the Unity service (`request.py shot`): quick, no play session, and the same every run. What exists only in play (runtime-built vegetation, spawned props) is reviewed by baking it into its scene so edit mode shows it, not by switching the tier to play captures. A play capture stays a one-off for a specific check.
 
+## Stills that lie
+
+- **One view per editor call.** A second camera position rendered in the same call can come out without plain models near it (a floor gone, so what stands on it floats), and a skinned body keeps the first pose. One view, one call.
+- **The first drawing is thrown away.** Far vegetation can be missing from a view's first drawing. Draw it once, small, give the editor a few ticks, then take the real one.
+- **Before calling something missing or floating, shoot it again alone,** and look at the last run's picture of the same view.
+
 ## When it runs (the coordinator)
 
 - After every rebuild that changes the world (terrain, vegetation, buildings, roads), and before a playtest build.

@@ -7,6 +7,7 @@ A hook (`tools/hooks/agent_exit_checklist.py`, on SubagentStop) shows this list 
 - [ ] **Placed something?** If so: did you stand at it, and is it clear of every door, path and neighbour, sitting on what's under it?
 - [ ] **A new body or model?** If so: does it show at the right size, in a picture from the front and the side, with no second copy drawn?
 - [ ] A new or changed model: does `python tools/blender/check_inside_out.py <its name>` end in INSIDE OUT OK, and do a walker's feet keep the ground (`python tools/unity/foot_speed.py <prefab> <speeds>`)?
+- [ ] A rigged model whose weights or clips changed: does `python tools/blender/mend_skin_tears.py` (`--check`) find no torn skin in any clip, near and far?
 - [ ] **Changed the generated world?** (a planner, a baker, a rebuild step.) If so: did you run your project's snapshot or landmark check on main and on your branch, the last run after your last commit, and paste the diff's summary into your report with every line explained (what moved, appeared or went, and the user's words that asked for it)? Something you didn't mean to touch is a bug, not noise.
 - [ ] **Asked before?** If so: does it have a test that fails if it comes back?
 - [ ] **A prompt or a menu?** If so: does it work on every input device the game supports, can the whole of each button be clicked, and is it gone when it isn't needed?

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- **New `scripts/blender/mend_skin_tears.py`:** finds skin that tears as a rigged model moves, in every clip, and smooths the weights only there; its far versions too (`--check` only measures).
+- **Picture review:** stills that lie. One view per editor call, the first drawing thrown away, and a second shot before anything is called missing or floating.
+- **Editor and play checklist:** a solo look or play check happens in the open editor; a build is only for co-op between two copies and before a playtest.
+
 ## 0.6.0
 
 - **`scripts/unity/offline_tests.py` runs many more tests without the editor (Unity 7).** A few engine calls that are only sums or settings (rotations, noise, `PlayerPrefs`, `Animator.StringToHash`, the language) are answered by `offline/Engine.cs`, and every run first checks those sums against answers a real editor gave (`offline/engine_golden.txt`; `--golden` asks again). A test that asks for anything else is stopped alone, not the whole process, so trying every test takes seconds. In the source project: 1,793 to 2,238 test methods, 7 minutes to 22 s. On an older Unity it runs as before.

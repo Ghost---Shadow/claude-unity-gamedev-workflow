@@ -2,6 +2,7 @@
 
 - [ ] Do the [rules for every agent](../../agents/common-knowledge-and-mistakes.md#rules-for-every-agent) hold (no direct control, the queue, no `-batchmode`, the copy of the saves, one heavy job at a time)?
 - [ ] Are edit-mode shots and EditMode tests **queued** (`request.py shot ...` / `request.py tests "A;B"`) for the unity-agent to serve?
+- [ ] Is a solo look or play check done **in the open editor**, not in a built game? A build is only for co-op between two copies and for the one before a playtest.
 - [ ] After a code change, did it compile in the editor, and did you **check the new code is loaded** (reflection), not just "no errors"?
 - [ ] Is the editor off any scene you `git checkout` (switched to an empty scene first), and is the main scene reopened through the bridge after a rebuild or a branch change?
 - [ ] Play mode: is the copy of the saves in use (the stamp `Kit.AgentEvalAt` is fresh, or your own switch is on) and the heavy lock held, and do you **leave play the moment the check is done**?
