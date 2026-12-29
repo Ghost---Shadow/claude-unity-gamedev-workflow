@@ -5,13 +5,14 @@
 
   <repo-root>      your game repo (the folder that holds, or will hold, the Unity project folder and docs/)
   (always)         scripts/*  ->  <repo-root>/tools/*          (kitconfig.py, heavy.sh, unity/, index/, search/, hooks/, process/,
-                   blender/, audit/, audio/, textures/)
+                   blender/, audit/, audio/, textures/, lint/)
                    a starter <repo-root>/kit.config.json (add it to your own .gitignore if it holds machine paths)
   --no-csharp      skip the Unity-side C#: scripts/unity/csharp/Editor -> <project>/Assets/Scripts/Editor/KitTools,
                    scripts/unity/csharp/Runtime -> <project>/Assets/Scripts/KitTools,
                    scripts/unity/csharp/Tests -> <project>/Assets/Tests/EditMode/KitTools (see scripts/unity/csharp/README.md for asmdefs)
   --samples        also copy references/samples: docs/* -> <repo-root>/docs/*, todo*.md and playtest-issues.md -> the repo root,
-                   claude/*.md -> .claude/agents/, and references/art-and-taste.template.md -> docs/art-and-taste.md
+                   claude/*.md -> .claude/agents/,
+                   claude/workflows/*.js -> .claude/workflows/, and references/art-and-taste.template.md -> docs/art-and-taste.md
   --seeds          split references/coordinator-seeds.md into one file per seed inside <repo-root>/docs/process/coordinator/ and write
                    the index there as README.md (the file the SessionStart hook, tools/hooks/checklists.py session, shows every
                    session). Since 0.3.0 the seeds are process documents in the repo, not private Claude memory files, so the
@@ -150,7 +151,8 @@ def main(argv):
             if f.endswith(".md"):
                 copy(os.path.join(s, f), os.path.join(repo, f))
         copy_tree(os.path.join(s, "claude"), os.path.join(repo, ".claude", "agents"),
-                  skip={os.path.join(s, "claude", "settings.hooks.json")})
+                  skip={os.path.join(s, "claude", "settings.hooks.json"), os.path.join(s, "claude", "workflows")})
+        copy_tree(os.path.join(s, "claude", "workflows"), os.path.join(repo, ".claude", "workflows"))
         copy(os.path.join(REFS, "art-and-taste.template.md"), os.path.join(repo, "docs", "art-and-taste.md"))
     if "--seeds" in args:
         k = args.index("--seeds")

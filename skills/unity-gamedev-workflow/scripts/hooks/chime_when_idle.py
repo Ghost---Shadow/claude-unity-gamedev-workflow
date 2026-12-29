@@ -1,7 +1,7 @@
 """Stop hook: play the done chime only when everything is idle, not on every stop.
 
 Idle means: every background task this session started in the last KIT_CHIME_WINDOW_HOURS hours (agents, background shell
-commands, monitors) has reported back (a task notification with a final status, or a stop), and no batch Unity or background
+commands, monitors, workflows) has reported back (a task notification with a final status, or a stop), and no batch Unity or background
 Blender is running. The user's own open Unity Editor or Blender doesn't count (it would keep the chime silent all day).
 
 It also plays whenever the work needs the user, busy or not: at a stop whose turn ended asking them something (an ask in the
@@ -56,6 +56,7 @@ STARTED = [
     re.compile(r"running in background with ID: (\w+)"),
     re.compile(r"moved to the background \(ID: (\w+)\)"),
     re.compile(r"Monitor started[^\n]*?ID: (\w+)"),
+    re.compile(r"Workflow launched in background\. Task ID: (\w+)"),
 ]
 ENDED = [
     re.compile(r"<task-id>(\w+)</task-id>\s*(?:<tool-use-id>[^<]*</tool-use-id>\s*)?(?:<output-file>[^<]*</output-file>\s*)?<status>(?:completed|failed|killed|stopped|timed_out|cancelled)</status>"),

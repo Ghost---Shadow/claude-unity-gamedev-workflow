@@ -5,6 +5,7 @@
 - [ ] Have its tests run and passed (queued, served by the unity-agent)?
 - [ ] Did its test list cover **every test class that reads what it changed** (grep the tests for the types it touched, and queue the ones it missed)?
 - [ ] After the merge: are the generated indexes remade on main (`python tools/index/generate-onboarding.py`) and committed, so the next branch's diff shows only its own work?
+- [ ] Merged with Unity closed? Then: one package at a time, compile and offline tests re-run on main after it, and is **everything it owes the editor** in `docs/plans/offline-owed.md`, with every visible thing it built in the shot list (`docs/plans/offline-shots.md`), one entry a picture?
 - [ ] Is it merged to main, and its worktree and branch removed (only once its HEAD is in main and nothing is uncommitted)?
 - [ ] Did it touch the world or a scene? If so, have you gone down [Main rebuild](main-rebuild.md)?
 - [ ] Is there a before/after pair for the task in today's human-review file, **read by you first**?

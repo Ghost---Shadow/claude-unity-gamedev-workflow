@@ -1,12 +1,12 @@
 # unity-gamedev-workflow
 
-A Claude Code skill (installable as a plugin) for setting up and running a **Unity game project** with Claude: working through the user's open editor over a bridge, an async screenshot and test queue served by a small agent, builder agents with briefs, yes/no checklists shown by hooks at each moment, heavy-job locking for RAM-limited machines, a todo / playtest / forecast loop, human-review before/after pairs and a picture-review tier.
+A Claude Code skill (installable as a plugin) for setting up and running a **Unity game project** with Claude: working through the user's open editor over a bridge, an async screenshot and test queue served by a small agent, builder agents with briefs, yes/no checklists shown by hooks at each moment, heavy-job locking for RAM-limited machines, an offline stretch that builds with Unity closed, code-text lint rules, a todo / playtest / forecast loop, human-review before/after pairs and a picture-review tier.
 
 It is **process and tooling only**. Art direction, look, set dressing, UI palette, tone and what players asked for are the user's own: they go in `docs/art-and-taste.md`, started from an empty template.
 
 ## Status
 
-Version 0.3.0. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
+Version 0.9.0. Extracted from one real, long-running Unity project and generalised. The scripts were written and used on Windows with Git Bash and Python 3; many are OS-neutral in spirit, but expect to adapt them. The editor-side C# is generic and has **not been compiled in a fresh project**. Nothing here is an official Unity or Anthropic product.
 
 ## Install
 
@@ -45,13 +45,14 @@ skills/unity-gamedev-workflow/
     agents-and-workflow.md   sessions, models and escalation, briefs, worktrees, checklists and their hooks, todo, week rituals, playtest ritual, human review
     machine-and-safety.md    RAM, SSD, GPU, paths, heavy jobs, timeouts, privacy, money, secrets, git
     coordinator-seeds.md     ready notes for docs/process/coordinator/ (Why / How to apply) and their index
+    offline-stretch.md       building with Unity closed: packages, builder and reviewer, what is owed, the bug hunt
     CLAUDE.md.template       a short project CLAUDE.md
     art-and-taste.template.md  empty slots for the user's own look, tone and taste
-    samples/                 sanitised sample docs (incl. docs/process/checklists/), Claude agents and hooks block
+    samples/                 sanitised sample docs (incl. docs/process/checklists/, docs/plans/), Claude agents, workflows and hooks block
   scripts/                   mirrors a project's tools/ folder (see below)
 ```
 
-Scripts (installed to `tools/`; `skills/unity-gamedev-workflow/scripts/README.md` lists every one, how to run it and what it reads): `kitconfig.py` (all settings), `heavy.sh`, `unity/` (`request.py`, `service/serve.py`, `editor_tests.py`, `results.py`, `compile_check.py` (editor closed only), `run.sh`, `test.sh`, `coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `review/run.py` + `views.json`, `csharp/` editor-side and runtime helpers, scene audits, model importers and tests), `blender/` (merge by distance, model checks, LODs, colliders, `.blend` as the source, background Blender, CPU only), `audit/` (duplicate and near-duplicate code, string scan), `index/` (code index, asset index, onboarding map, derelict scan, PlayMode index), `search/asset_search.py`, `hooks/` (`checklists.py` shows the matching yes/no checklist at its moment, the agent wrap-up, idle chime, pre-commit gate), `progress/` (`burndown.py`: burn-down, playtest-notes chart, ETA), `process/` (`worktrees.py`, `drive_upload.py`), `textures/fetch_ambientcg.py`, `audio/lead_silence.py`.
+Scripts (installed to `tools/`; `skills/unity-gamedev-workflow/scripts/README.md` lists every one, how to run it and what it reads): `kitconfig.py` (all settings), `heavy.sh`, `unity/` (`request.py`, `service/serve.py`, `editor_tests.py`, `results.py`, `compile_check.py` (editor closed only), `run.sh`, `test.sh`, `coverage.sh`, `overcoverage.py`, `test_times_html.py`, `unitypackage_extract.py`, `review/run.py` + `views.json`, `csharp/` editor-side and runtime helpers, scene audits, model importers and tests), `blender/` (merge by distance, model checks, LODs, colliders, `.blend` as the source, background Blender, CPU only), `lint/` (rules on the code's text, run with the compile check), `audit/` (duplicate and near-duplicate code, string scan), `index/` (code index, asset index, onboarding map, derelict scan, PlayMode index), `search/asset_search.py`, `hooks/` (`checklists.py` shows the matching yes/no checklist at its moment, the agent wrap-up, idle chime, pre-commit gate), `progress/` (`burndown.py`: burn-down, playtest-notes chart, ETA), `process/` (`worktrees.py`, `offline_shots.py`, `drive_upload.py`), `textures/fetch_ambientcg.py`, `audio/lead_silence.py`.
 
 Places where a project must supply something are marked `PROJECT HOOK` in the scripts and the C#.
 
@@ -99,6 +100,7 @@ Every setting is read as: environment variable, then `kit.config.json` (key = th
 | Key | Default | Meaning |
 |---|---|---|
 | `KIT_TEST_OUT` | `<OS temp dir>/kit-tests` | where test result XML goes |
+| `KIT_LINT_SKIP` | none | `,`-separated rules of `lint/rules.py` to leave out |
 | `KIT_EDIT_LIMIT_S` | 600 | EditMode run limit |
 | `KIT_PLAY_LIMIT_BASE_S`, `KIT_PLAY_LIMIT_PER_CLASS_S` | 300, 600 | PlayMode limit: base plus per class |
 | `KIT_TEST_LIMIT` | unset | overrides the PlayMode limit |

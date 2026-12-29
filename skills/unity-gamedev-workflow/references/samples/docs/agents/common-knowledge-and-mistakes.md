@@ -59,7 +59,8 @@ The standing rules, for every agent and every brief. A brief doesn't repeat them
 - Python on Windows: open with `newline=''` (and `encoding="utf-8-sig"` where a file has a BOM) or a rewrite flips line endings and makes a whole-file diff. Check `git diff --stat` for whole-file changes.
 - A path test for "not the main checkout" cannot be a string prefix: worktrees may live under the main checkout (`.claude/worktrees`).
 - `compile_check.py` can die of memory while a batch Unity holds several GB: wait for it, do not retry in a loop.
-- `python tools/unity/offline_tests.py [Class ...]` runs the EditMode tests that need no engine without the editor (seconds, after compiling): run it before you queue tests. What it lists as "needs the editor" still goes to the queue. Write a rule's test so it can run there: call the logic, no `GameObject`, no `Application.dataPath`.
+- `python tools/unity/offline_tests.py [Class ...]` runs the EditMode tests that need no engine without the editor (seconds, after compiling): run it before you queue tests. What it lists as "needs the editor" still goes to the queue. A test you've freed from the engine is tried again only after `--forget <Class>`. Write a rule's test so it can run there: call the logic, no `GameObject`, no `Application.dataPath`.
+- A rule about what a source file says is a Python rule in `tools/lint/rules.py`, not an EditMode test: it runs in seconds with every compile. What may stay, with why, goes in `tools/lint/allowed.py`.
 - Never seed, pick or place from `string.GetHashCode()`, nor sort by an object's instance or entity id: both can change at every launch and differ between co-op partners. Use a hash of your own and an order by name and place; `FindObjectsByType` promises no order either.
 
 ### Unity and C#

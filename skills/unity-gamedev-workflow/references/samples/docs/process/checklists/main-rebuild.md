@@ -5,6 +5,7 @@
 - [ ] After: is the main scene reopened through the bridge?
 - [ ] Does your project's landmark check pass (the things that must exist: the count of each kind of site, bridge, door, spawn)?
 - [ ] Where the world changed: is there a snapshot of it?
+- [ ] Have the scene audits run on the rebuilt scene (faces fighting in one plane, untextured materials, missing colliders, and whatever else you scan for), and is each new line looked at, then fixed or recorded as kept?
 - [ ] Has the picture review run (`review/run.py`, the unity-agent serves, `run.py --collect`, the picture-reviewer writes the report)?
 - [ ] Is every WRONG in it marked FIXED or ACCEPTED with the reason (the pre-commit gate checks)?
 - [ ] Have you read the LOOK verdicts' pictures at full size?

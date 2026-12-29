@@ -20,6 +20,7 @@ The machine's limits, and the rules that hold in every project. Everything machi
 - **No batched or parallel imports.** Merge model batches first, import once, bake once per round. No Library copies (they cost minutes of SSD writes and gigabytes). Minimise re-imports: a script that changes an importer setting can reimport every model.
 - **Build only the delta** (`build-only-the-delta`): rebuilds compare, then apply only what changed; churn in a rebuild's diff is a bug.
 - The open editor **swells** over a long session (a few high-detail shots can triple its memory). Check its private memory before each heavy request. Restart it **only when leaked and the user is away** (stop the service, take the heavy lock first, save nothing the user has not saved, reopen the project, confirm the bridge with `return "ok";`).
+- **Free RAM doesn't show everything (Windows).** A long session of rebuilds, plays and shots can use up the **commit limit** while RAM looks free: shells fail to fork and the editor crashes. Read `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1024` too; when it is low (about 10,000 MB on a 16 GB machine), open an empty scene and unload before the next job, and if that gives back nothing, restart the editor with the scenes saved.
 - **Test runs guard memory**: the runner is killed when available memory drops under `KIT_MIN_FREE_MB`. Never raise a test's scene size to dodge it.
 - A 100 MB scene file is the line: **split into additive scenes**, never git LFS.
 

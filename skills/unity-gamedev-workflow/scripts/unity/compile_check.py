@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-tools/unity/compile_check.py [--tests] [--warnings] [--only <text>] [--rsp-project <other project>] [--force]
+tools/unity/compile_check.py [--tests] [--warnings] [--only <text>] [--rsp-project <other project>] [--force] [--no-lint]
 Compiles the project's scripts with Unity's own compiler (Roslyn from the editor's DotNetSdk), without running Unity.
 EDITOR CLOSED ONLY: with the editor open on this project, compile through it (AssetDatabase.Refresh over the bridge, then read the
 console; references/unity-editor-workflow.md section 2): a second compiler beside it costs minutes of RAM and SSD. It refuses when
@@ -12,7 +12,9 @@ every .cs under Assets/<KIT_RUNTIME_DIR> as it stands now, so new files count.
 --tests compiles the EditMode and PlayMode tests and the editor scripts too, against what it just built. --only keeps errors
 whose path has that text, for working beside someone else's half-finished file. --warnings prints every warning in Assets/ too
 (each file:line once; the packages' are left out) and fails on any: keep the editor's console clean. Runs one at a time: a lock
-queues the rest (a machine can power off under load). Prints the errors and "COMPILE OK" or "COMPILE FAILED".
+queues the rest (a machine can power off under load). After the compile it runs the rules on the code's text (lint/lint.py) and
+fails on a fault; --no-lint leaves them out. A git worktree builds into a temp folder of its own, so builders don't overwrite
+each other's assemblies. Prints the errors and "COMPILE OK" or "COMPILE FAILED".
 Unity must have compiled the project once (the .rsp files come from that compile).
 
 Settings (environment variable, else kit.config.json, else the default; see tools/kitconfig.py):
@@ -66,7 +68,10 @@ MAX_ERRORS_SHOWN = 40
 MAX_WARNINGS_SHOWN = 200
 RUNTIME = PREFIX + ".Runtime"
 EDITOR = PREFIX + ".Editor"
-OUT = os.path.join(tempfile.gettempdir(), "kit-compile-" + re.sub(r"[^A-Za-z0-9_.-]", "_", NAME))  # offline_tests.py reads what is built here
+SAFE_NAME = re.sub(r"[^A-Za-z0-9_.-]", "_", NAME)
+# In a linked worktree .git is a file: its builds go in a folder of their own. offline_tests.py reads what is built here.
+WORKTREE = "@" + os.path.basename(REPO) if os.path.isfile(os.path.join(REPO, ".git")) else ""
+OUT = os.path.join(tempfile.gettempdir(), "kit-compile-" + SAFE_NAME + WORKTREE)
 
 
 def dotnet_sdk_dir():
@@ -188,6 +193,18 @@ def build(name, folder, skip, out, refs, extra=(), fallback=None, drop=None):
     return r.stdout + r.stderr
 
 
+def lint_faults():
+    """The rules on the code's text (tools/lint), printed here; none when the folder isn't installed."""
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lint")
+    if not os.path.isfile(os.path.join(folder, "lint.py")):
+        return []
+    sys.path.insert(0, folder)
+    import lint
+    faults = lint.project_faults()
+    lint.report(faults)
+    return faults
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tests", action="store_true")
@@ -195,6 +212,7 @@ def main():
     parser.add_argument("--only")
     parser.add_argument("--rsp-project", help="another checkout's Unity project whose Library has Unity's last compile (same as KIT_RSP_PROJECT)")
     parser.add_argument("--force", action="store_true", help="compile although the project looks open in Unity (a stale Temp/UnityLockfile)")
+    parser.add_argument("--no-lint", action="store_true", help="leave out the rules on the code's text (tools/lint)")
     args = parser.parse_args()
     if args.rsp_project:
         global RSP_PROJECT
@@ -207,7 +225,7 @@ def main():
     lock()
     try:
         runtime = os.path.join(out, RUNTIME + ".dll")
-        for stale in [RUNTIME + ".dll", EDITOR + ".dll"] + [p[0] + s for p in EXTRAS for s in (".dll", ".Editor.dll")]:
+        for stale in [RUNTIME + ".dll", EDITOR + ".dll", PREFIX + ".EditModeTests.dll", PREFIX + ".PlayModeTests.dll"] + [p[0] + s for p in EXTRAS for s in (".dll", ".Editor.dll")]:
             if os.path.exists(os.path.join(out, stale)):
                 os.remove(os.path.join(out, stale))  # never let the tests compile against an older build (another checkout's, or a failed one)
         # The extra assemblies (KIT_EXTRA_ASSEMBLIES), each built on its own where its package is installed; the runtime
@@ -267,7 +285,7 @@ def main():
                 kind = line.split(" warning ", 1)[1].split(":", 1)[0]
                 kinds[kind] = kinds.get(kind, 0) + 1
             print(f"{len(warned)} warnings in Assets/: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))
-    failed = shown or warned
+    failed = shown or warned or (not args.no_lint and lint_faults())
     print("COMPILE FAILED" if failed else "COMPILE OK" + (f" (other files have {len(errors)} errors)" if errors else ""))
     return 1 if failed else 0
 

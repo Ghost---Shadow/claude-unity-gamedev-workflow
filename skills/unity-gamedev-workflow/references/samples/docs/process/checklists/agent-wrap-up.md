@@ -19,6 +19,7 @@ A hook (`tools/hooks/agent_exit_checklist.py`, on SubagentStop) shows this list 
 
 - [ ] Do the tests for what you changed pass (queued, served by the unity-agent), as EditMode logic tests, not full-scene tests?
 - [ ] Does `python tools/unity/offline_tests.py` end `OFFLINE OK` (every test that needs no engine, about a minute)? It holds the guards a small change breaks unseen.
+- [ ] Does `python tools/lint/lint.py` end `LINT OK`? `compile_check.py` runs it too; with the editor open, run it alone. A test that only reads source text is a rule in `tools/lint/rules.py`, with its case in `selftest.py`.
 - [ ] Is there an after picture of every visible fix (a before/after pair), named as the brief says?
 - [ ] Have you looked at each picture yourself, and does your report say what it shows?
 

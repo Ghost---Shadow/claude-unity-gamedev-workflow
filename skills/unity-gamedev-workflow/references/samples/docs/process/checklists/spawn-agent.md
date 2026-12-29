@@ -1,6 +1,7 @@
 # Spawning an agent (the main session)
 
-- [ ] Will there be **at most 2 builder agents** running with this one (extras paused with TaskStop and resumed with SendMessage; pause a worktree agent only after its first commit, since stopping one with no changes removes its worktree and it resumes in the main checkout)? (The unity-agent and the picture-reviewer are services, not builders.)
+- [ ] Has the user **lifted the two-builder limit** (for the offline stretch, with Unity closed)? Then the next line doesn't hold, and the machine is the limit: is the disk still free enough for each new worktree, and does each builder have files nobody else is changing?
+- [ ] Otherwise, will there be **at most 2 builder agents** running with this one (extras paused with TaskStop and resumed with SendMessage; pause a worktree agent only after its first commit, since stopping one with no changes removes its worktree and it resumes in the main checkout)? (The unity-agent and the picture-reviewer are services, not builders.)
 - [ ] Is the model passed explicitly (`model: sonnet` / `opus`, never left to inherit), by the send-back count: **the first try Sonnet; the second (sent back once) Sonnet again; the third (sent back twice) Opus at high effort**? (No model version number in any rule: the names are configuration.)
 - [ ] Is the name `<area>: <task>`, and short (the UI cuts a name at about 14 characters after the area)?
 - [ ] **Does the brief hold exactly three things and nothing else?** (1) read `docs/agents/common-knowledge-and-mistakes.md`; (2) read `docs/agents/<area>/knowledge.md`; (3) which `todo.md` boxes, by id.
@@ -9,6 +10,7 @@
 - [ ] Does it say what to build and in what order (cheapest first), with no clock deadline?
 - [ ] Is this not the DCC (Blender) session, if the project has one (which gets no agents)?
 - [ ] Edit mode first: if it's a play-shot agent, are all merges, compiles, EditMode tests, rebuilds, the picture review and edit-mode shots done, and the last builder of the batch merged?
+- [ ] Is it the offline stretch? Then do the builders run through `.claude/workflows/offline-build.js`, by the rules in `docs/plans/offline-stretch.md`?
 - [ ] Is the ticket one task (or one tight group by cause), from this week's section, with its box id named?
 - [ ] Is it worth an agent (more than a handful of tool calls or a known lookup)?
 - [ ] Is nobody else (an agent, another session) working in those files right now, or is the split noted in both todo boxes?

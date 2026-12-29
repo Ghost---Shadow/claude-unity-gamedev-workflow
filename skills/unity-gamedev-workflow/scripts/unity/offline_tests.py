@@ -10,8 +10,11 @@ On Unity 7 a few engine calls that are only sums or settings (rotations, noise, 
 answered by offline/Engine.cs. Every run first checks its sums against answers a real editor gave (offline/engine_golden.txt) and stops
 if one differs; --golden asks the open editor again (after a Unity upgrade, or for a new sum: add it to offline/golden.cs too).
 --why counts which engine calls stopped the tests, most first: one call answered here can free many tests.
+A class found slow is run once more by itself and goes on slow.txt only if it's slow alone too (a busy machine isn't the test's
+fault). A git worktree's first run starts from the main checkout's lists, not from nothing.
 --learn tries every EditMode class, whatever its file names, and remembers the ones that run whole (whole.txt); from then on the plain run
-tries them all too. With names, a class every test of which ran and passed is said to be "WHOLE". --forget empties the lists.
+tries them all too. With names, a class every test of which ran and passed is said to be "WHOLE". --forget empties the lists; with class names, only what's known of those (a test freed from the
+engine is tried again only after it). A class named that doesn't exist fails the run.
 This doesn't stand in for the queue's test runs: setup is run per test, [UnityTest] and [TestCaseSource] are left out ([Values] and [Range]
 run), and "needs the editor" is still owed. Ends "OFFLINE OK" or "OFFLINE FAILED" (exit 1).
 Settings: those of compile_check.py (UNITY_EXE, KIT_ASSEMBLY_PREFIX, KIT_TESTS_DIR...), and KIT_OFFLINE_NEEDS_EDITOR: tests (Class.Method,
@@ -42,6 +45,7 @@ GOLDEN = os.path.join(HERE, "engine_golden.txt")
 WHOLE = os.path.join(OUT, "whole.txt")
 TESTS = os.path.join(compile_check.PROJECT, "Assets", *compile_check.TESTS_DIR.split("/"), "EditMode")
 SHARDS, SECONDS = 4, 100
+ALONE = 20  # a class that takes longer than this by itself (s, the start of .NET included) is left to be named
 EDITOR = set(compile_check.kitconfig.get_list("KIT_OFFLINE_NEEDS_EDITOR") or [])
 NEEDS = re.compile(r"GameObject|AddComponent|Resources\.Load|AssetDatabase|ScriptableObject|SceneManager|Terrain\b|new Mesh|Material\b|"
                    r"Physics\.|LogAssert|Texture2D|Application\.|Shader\.|UnityEditor|JsonUtility|PlayerPrefs|Object\.")
@@ -52,6 +56,33 @@ def lines(path):
         return set()
     with open(path, encoding="utf-8", errors="replace") as f:
         return {line.rstrip("\n") for line in f if line.strip()}
+
+
+def write(path, said):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(sorted(said)))
+
+
+def start_from_main():
+    """A worktree with no lists of its own takes a copy of the main checkout's: finding them afresh costs every builder a long run."""
+    main_lists = os.path.join(tempfile.gettempdir(), "kit-offline-" + compile_check.SAFE_NAME)
+    names = [os.path.basename(p) for p in (ENGINE, SLOW, WHOLE)]
+    if os.path.normcase(main_lists) == os.path.normcase(OUT) or any(os.path.exists(os.path.join(OUT, n)) for n in names):
+        return
+    took = [shutil.copy(os.path.join(main_lists, n), OUT) for n in names if os.path.exists(os.path.join(main_lists, n))]
+    if took:
+        print("the lists of what needs the engine: a copy of the main checkout's")
+
+
+def declared_classes():
+    """Every class named in an EditMode test file."""
+    found = set()
+    for folder, _, files in os.walk(TESTS):
+        for name in files:
+            if name.endswith(".cs"):
+                with open(os.path.join(folder, name), encoding="utf-8-sig", errors="replace") as f:
+                    found.update(re.findall(r"\bclass (\w+)", f.read()))
+    return found
 
 
 def candidates(every=False):
@@ -150,11 +181,17 @@ def main():
             f.write(said)
         sys.exit(print(said.count("\n"), "answers written to", GOLDEN))
     os.makedirs(OUT, exist_ok=True)
-    for known in (ENGINE, SLOW, WHOLE):
-        if args.forget and os.path.exists(known):
-            os.remove(known)
-    if not args.no_compile and subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "compile_check.py"), "--tests", "--force"]).returncode:
-        sys.exit("OFFLINE FAILED: it doesn't compile")
+    start_from_main()
+    if args.forget:  # emptied, not removed: a worktree with no lists would take the main one's again
+        for known in (ENGINE, SLOW, WHOLE):
+            write(known, {x for x in lines(known) if args.classes and re.split(r"[.|]", x)[0] not in args.classes})
+    if not args.no_compile and subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "compile_check.py"), "--tests", "--force", "--no-lint"]).returncode:
+        sys.exit("OFFLINE FAILED: it doesn't compile")  # --no-lint above: a rule's fault is no reason to run no test
+    # Without the last compile's own assemblies the tests would run against Unity's old ones, and every new type's test would be
+    # remembered as needing the editor.
+    missing = [n for n in ("Runtime", "Editor", "EditModeTests") if not os.path.exists(os.path.join(BUILT, f"{compile_check.PREFIX}.{n}.dll"))]
+    if missing:
+        sys.exit("OFFLINE FAILED: the last compile left no " + ", ".join(missing) + ": run it without --no-compile")
     for old in glob.glob(os.path.join(OUT, "shard*")):
         os.remove(old)
     if os.name == "nt":
@@ -164,6 +201,9 @@ def main():
     # A class with a test over the quick limit (they build a whole world) is left out of the quick run and run when it's named.
     known_slow, engine = lines(SLOW), set() if args.why else lines(ENGINE)
     learnt = {x.split("|")[0] for x in lines(WHOLE)}
+    gone = sorted(set(args.classes) - declared_classes())
+    if gone:  # a deleted or misspelt class would otherwise end OFFLINE OK with nothing said
+        sys.exit("OFFLINE FAILED: no such EditMode test class: " + " ".join(gone))
     classes = args.classes or sorted((set(candidates(args.learn or bool(learnt))) | learnt) - known_slow)
     seconds = args.seconds or (420 if args.learn else SECONDS)
     start = time.time()
@@ -200,9 +240,19 @@ def main():
     slow = found(".slow")
     for line in sorted(slow):
         print("not finished (slow): " + line)
+    again = 0
     if not args.classes:
-        with open(SLOW, "w", encoding="utf-8") as f:
-            f.write("\n".join(sorted(known_slow | {x.split(".")[0] for x in slow})))
+        for name in sorted({x.split(".")[0] for x in slow}):  # alone before it's believed
+            began = time.time()
+            alone = subprocess.run([sys.executable, os.path.abspath(__file__), name, "--no-compile"], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace")
+            took = time.time() - began
+            again += alone.returncode != 0 and "FAIL " in alone.stdout
+            print(f"{name} by itself, {took:.0f} s: " + "; ".join(x[:240] for x in alone.stdout.splitlines()
+                  if x.startswith("FAIL ") or " passed, " in x and " failed, " in x))
+            if took > ALONE:
+                known_slow.add(name)
+        write(SLOW, known_slow)
         if known_slow:
             print("left out, slow (name them to run them): " + " ".join(sorted(known_slow)))
     stopped = sum(end != "done" for end, _ in ends)
@@ -220,6 +270,8 @@ def main():
             print("       " + x)
     if not passed and not failed and not owed:
         sys.exit("OFFLINE FAILED: nothing ran")
+    if again:
+        sys.exit("OFFLINE FAILED: a slow class failed when run by itself")
     print("OFFLINE FAILED" if failed else "OFFLINE NOT FINISHED" if stopped else "OFFLINE OK")
     sys.exit(1 if failed or stopped else 0)
 

@@ -17,7 +17,7 @@ How the user's sessions, agents, todo and playtests fit together. Each rule keep
 - **Sonnet first.** The escalation, spelt out: the first try Sonnet; sent back once, Sonnet again; sent back twice (the third try), Opus at high effort. A send-back is a wrong result, broken tests it cannot fix, or stuck. No model version numbers in any rule or checklist: the names are configuration. **Haiku** for playing the game and for mechanical, script-checkable work (the Unity service, picture review, play-testing through a bridge). Model names are plain configuration: read them as fast / mid / top tier and use the current names.
 - Always pass `model` on every Agent call. The default would inherit the parent's (expensive) model.
 - **No direct control.** Agents never use computer-use tools (screenshots of the screen, clicks, keys) or drive the user's mouse, keyboard or windows. The editor is reached only through its bridge, the game only through its agent bridge; a stuck state is reported, not looked at on screen. Say so in every brief: a general-purpose agent has those tools.
-- **At most two builders running at once.** Queue the rest; when one reports, start (or resume) the next. Extras started by mistake are paused (stop the task) and resumed later with their context and worktree intact.
+- **At most two builders running at once.** Queue the rest; when one reports, start (or resume) the next. Extras started by mistake are paused (stop the task) and resumed later with their context and worktree intact. The one exception is the **offline stretch** (below): with Unity closed and the user's go-ahead, the machine is the limit.
 - **Count send-backs per piece of work.** The third **try** (sent back twice) goes to the **top model at high effort**, briefed with every earlier attempt and why each was wrong. Reason: two rounds that missed the point do not become right on a third identical try.
 - **A wrong result is re-queued until right**, never noted and moved on from. A picture that shows the fix did not take is a wrong result.
 - Reuse agents: a failure goes back (`SendMessage`) to the agent whose change caused it, at once, with the failing evidence. A new agent starts from nothing.
@@ -42,6 +42,8 @@ The **agent-start hook** (`tools/hooks/checklists.py agent-start`, SubagentStart
 - `docs/agents/<area>/knowledge.md`: written by the agent that did the area's work, read by the next. What the area is, where its code and tests are, traps, how to verify it.
 - Every agent also writes `docs/onboarding-critiques/<area>-<date>.md` before its report: what slowed it down in the docs or code, so the next agent starts faster. The main session triages the folder at each week start (section 7).
 - Agents work in worktrees on their own branches and **never chime**.
+
+**The offline stretch.** With Unity closed, many builders can work at once: a plan of packages that share no files, a builder per package in its own worktree, a second agent reviewing each, up to three tries, one merge at a time, and everything owed to the editor kept in one file. A read-only bug hunt, whose finds a second agent tries to refute, can run beside it. See `references/offline-stretch.md`.
 
 ## 4. Worktrees
 

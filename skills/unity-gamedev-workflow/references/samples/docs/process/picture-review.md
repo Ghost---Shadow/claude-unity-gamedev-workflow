@@ -29,3 +29,6 @@ Every view is an edit-mode shot through the Unity service (`request.py shot`): q
 ## Adding views
 
 Add a group to `views.json` with its `look_for`, or views to an existing group. A good view is one that has gone wrong before (a playtest note) or shows many systems at once.
+
+- **A free camera is `x,y,z,yaw,pitch` with `y` above the world's zero, not above the ground.** Add the eye's or the aerial's height to the ground at that spot, check the centre ray doesn't end in a hillside, and put the ends of whatever the view is named for through the field of view: a centre ray can be right with most of the subject under the frame.
+- **What a `look_for` calls normal must hold for every view in its group,** not only the one picture that showed it: the reviewer takes it literally, so a fault worded too widely is reported on every run.

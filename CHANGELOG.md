@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 (2026-12-29)
+
+- **The offline stretch:** building with Unity closed, many agents at once. New `references/offline-stretch.md`, sample plan, owed and shot-list files (`samples/docs/plans/`), and three workflows installed to `.claude/workflows/`: `offline-build` (a builder a package in its own worktree, a second agent reviews, up to three tries, a stopped package goes on where it was), `offline-hunt` (read-only bug hunt, a second agent tries to refute each find) and `offline-shots` (every picture the merged work owes, checked by a second agent). The spawn, cleanup and merge checklists allow for it.
+- **New `scripts/process/offline_shots.py`:** keeps the pictures owed, one file a package, never writing over ticks.
+- **New `scripts/lint/`:** rules that only read the code's text, run without Unity: `??` on a Unity object, scene searches in editor tools, `// Purpose:` lines, `GetHashCode`, per-frame position writes. Each has a planted case (`--selftest`). `compile_check.py` now runs them and fails on a fault: an existing project that can't pass yet uses `--no-lint` or `KIT_LINT_SKIP`.
+- **`compile_check.py`** builds into a folder of its own in a git worktree, so parallel builders don't overwrite each other's assemblies.
+- **`offline_tests.py`:** stops when the compile left no assemblies (it used to test Unity's old ones and remember every new test as needing the editor); a worktree starts from the main checkout's lists; `--forget` takes class names; a class that doesn't exist fails; a slow class is run once by itself before it is left out.
+- **Chime:** a running workflow counts as work still going.
+- **Checklists and notes:** scene audits after a rebuild, the Unity version and what piles up outside git at week start and wrap-up, the Windows commit limit, camera and `look_for` traps in picture review.
+
 ## 0.8.0
 
 - **A done file a week:** at the week's end `scripts/process/move_done.py` moves the finished work into its own `docs/archive/todo-done-YYYYMMDD.md`, and `todo-done.md` is just the list of them, so `todo.md` stays small. It also takes ticked boxes under an open one and sections with nothing left open. The week wrap-up checklist does the move, the week start one checks it was done. `KIT_DONE_HEADING` is gone; `KIT_ARCHIVE_DIR` is new. An old `todo-done.md` holding boxes: split it by hand into `docs/archive/todo-done-YYYYMMDD.md` files first, as `--apply` rewrites it.

@@ -15,3 +15,4 @@
 - [ ] Is the burn-down regenerated (`python tools/progress/burndown.py`) and committed with the new week's section (`docs/progress/*.png`, the README section)?
 - [ ] Is the editor log (`<Unity project>/Logs/Editor.log`) triaged (exceptions first, `grep -oE '^[A-Za-z.]*Exception[^(]{0,120}' | sort | uniq -c`: one thrown every frame hides among the rest; error sources counted, any hitch lines your game logs noted, a "Reloading assemblies" after entering play marked as making later bugs phantoms)?
 - [ ] Do the test classes that check the assets really check them? `editor_tests.py` prints NOT CHECKED for every test that was skipped or inconclusive, and why: reference files gone stale switch a check off with nobody seeing it.
+- [ ] Is there a newer Unity version than the project's? If so, are its release notes read for your crashes and for what it breaks, and the choice to move or stay written down (never moved just before a demo or a playtest)?

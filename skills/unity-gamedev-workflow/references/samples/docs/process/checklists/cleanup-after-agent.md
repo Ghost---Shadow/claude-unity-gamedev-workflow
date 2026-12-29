@@ -9,5 +9,5 @@
 - [ ] Is the editor as it should be: play off, the main scene open and not dirty, the saves-copy state erased, the heavy lock free (the holder's pid gone), no headless game copies left?
 - [ ] Are its knowledge and onboarding critique committed, and has anything in them that every agent needs gone into common-knowledge or a checklist?
 - [ ] Did it break a rule? If so, has the rule gone into common-knowledge or the matching checklist so the next one doesn't?
-- [ ] Is the next agent in the queue started into the free slot (two builders at most)?
+- [ ] Is the next agent in the queue started into the free slot (two builders at most, unless the user lifted the limit: `spawn-agent.md`)?
 - [ ] After a TaskStop: are the script's own children (bash, timeout, Unity, game copies) gone and the memory back?
