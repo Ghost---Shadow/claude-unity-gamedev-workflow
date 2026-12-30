@@ -55,6 +55,7 @@ Do these in order; each takes minutes. Steps marked (editor) need the Unity edit
 - **Tests:** EditMode of plain logic first; PlayMode in the smallest scene; full runs overnight or on request; a fix for something asked before gets a test that fails if it comes back.
 - **Todo:** `todo.md` holds only what is next; no feature the user did not name goes in, not even as "Decide". Week start triages the builders' onboarding critiques and regenerates the burn-down (`tools/progress/burndown.py`); week wrap-up regenerates it again.
 - **Checklists:** go down `docs/process/checklists/` at each moment (the hooks show most). New standing rules go into the process (a checklist, common-knowledge, `docs/process/coordinator/`), never private memory.
+- **A landmark** (a town, a yard, a big building's grounds): its own scene, real places, a plan to scale, a coloured blockout, concept art over it, then real assets, in that order (`docs/process/checklists/landmark.md`).
 - **After a world rebuild,** find the subject of an "after" shot in today's world (a raycast, the terrain's paint, the object by name) before queueing it.
 - **Estimates:** as a fraction of the 5-hour usage limit, never in days.
 
@@ -65,6 +66,7 @@ Do these in order; each takes minutes. Steps marked (editor) need the Unity edit
 | `references/unity-editor-workflow.md` | the bridge, compiling, testing, the request queue, the picture pipeline and its traps, batch Unity, files to install |
 | `references/agents-and-workflow.md` | sessions, models and escalation, briefs, worktrees, checklists and their hooks, merging, todo layout, playtest ritual, human review, picture-review tier |
 | `references/offline-stretch.md` | building with Unity closed: the plan and its packages, builder plus reviewer, merging, the owed list and shot list, the bug hunt |
+| `references/landmark-redesign.md` | a town, a yard or a big building's grounds is to be built or redone: own scene, real places, floor plan, blockout, concept art, real assets |
 | `references/machine-and-safety.md` | RAM, SSD, GPU, long paths, memory and heavy jobs, timeouts, privacy, money, secrets, git |
 | `references/coordinator-seeds.md` | ready notes for `docs/process/coordinator/` with Why and How to apply, plus the index |
 | `references/CLAUDE.md.template` | the short project CLAUDE.md |
@@ -90,6 +92,7 @@ Do these in order; each takes minutes. Steps marked (editor) need the Unity edit
 | `tools/index/*` | code index, asset index, onboarding map from `// Purpose:` lines, derelict scan, PlayMode index |
 | `tools/audit/*` | duplicate and near-duplicate code scans, string-literal scan (leads, read by hand) |
 | `tools/blender/*` | background-Blender model cleanup and checks (merge by distance, base origin, extents, LODs, `COL_` colliders, `.blend` as the source, stills); CPU only |
+| `tools/art/blockout.py` | a floor plan as plain coloured blocks from any camera: the guide concept art is painted over |
 | `tools/search/asset_search.py` | find an asset's files, code, tests, tools and docs without an agent |
 | `tools/hooks/*` | checklist hooks (`checklists.py`), SubagentStop wrap-up, idle chime, pre-commit gate for a rebuilt generated file |
 | `tools/progress/burndown.py` | burn-down, playtest-notes chart and ETA from the todo files' git history, on the user's working days |

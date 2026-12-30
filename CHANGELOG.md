@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- **Landmarks:** how a place in the world is built or redone: a scene of its own, real places measured, a floor plan to scale, a coloured blockout from the plan's numbers, concept art painted over it, then real assets matched to the picture. New `references/landmark-redesign.md` and the checklist `landmark.md`.
+- **New `scripts/art/blockout.py`** (with `blockout_sample.py`): a plan's buildings, roads and slope as plain coloured blocks from any camera, a few seconds a picture, with no 3D program and no graphics card.
+
 ## 0.9.0 (2026-12-29)
 
 - **The offline stretch:** building with Unity closed, many agents at once. New `references/offline-stretch.md`, sample plan, owed and shot-list files (`samples/docs/plans/`), and three workflows installed to `.claude/workflows/`: `offline-build` (a builder a package in its own worktree, a second agent reviews, up to three tries, a stopped package goes on where it was), `offline-hunt` (read-only bug hunt, a second agent tries to refute each find) and `offline-shots` (every picture the merged work owes, checked by a second agent). The spawn, cleanup and merge checklists allow for it.

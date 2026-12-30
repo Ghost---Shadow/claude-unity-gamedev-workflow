@@ -21,6 +21,7 @@ Hooks show most of them by themselves (`tools/hooks/checklists.py`, wired in `.c
 | [After screenshot](after-screenshot.md) | anyone | PreToolUse on `request.py shot` |
 | [Merge](merge.md) | the main session | PreToolUse on `git merge` |
 | [Main rebuild](main-rebuild.md) | the main session | |
+| [Building or redoing a landmark](landmark.md) | the main session | |
 | [Commit](commit.md) | anyone | PreToolUse on `git commit` |
 | [When the user reports something](user-reports.md) | the main session | UserPromptSubmit when the message reads like a report (bug, broken, still, wrong...) |
 | [Session wrap-up](session-wrap-up.md) | the main session | |

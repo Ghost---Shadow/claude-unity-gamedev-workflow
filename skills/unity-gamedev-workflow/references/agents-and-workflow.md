@@ -55,7 +55,7 @@ The **agent-start hook** (`tools/hooks/checklists.py agent-start`, SubagentStart
 
 ## 5. Checklists (hooks show them at their moment)
 
-`docs/process/checklists/` has one file per moment (samples in `references/samples/docs/process/checklists/`, README the index): week start, session start, spawning an agent, agent start, editor and play work, agent wrap-up, cleanup after an agent, before and after screenshot, merge, main rebuild, commit, when the user reports something, session wrap-up, week wrap-up. **Every item is a yes/no question**: yes is the good answer, a no is put right before going on, and a conditional item counts as yes when it doesn't apply. Each line is a rule the user gave; add one each time a mistake is made twice.
+`docs/process/checklists/` has one file per moment (samples in `references/samples/docs/process/checklists/`, README the index): week start, session start, spawning an agent, agent start, editor and play work, agent wrap-up, cleanup after an agent, before and after screenshot, merge, main rebuild, building or redoing a landmark, commit, when the user reports something, session wrap-up, week wrap-up. **Every item is a yes/no question**: yes is the good answer, a no is put right before going on, and a conditional item counts as yes when it doesn't apply. Each line is a rule the user gave; add one each time a mistake is made twice.
 
 `tools/hooks/checklists.py` shows most of them by itself (all only add context, none blocks, any failure is swallowed with exit 0; wire them from `references/samples/claude/settings.hooks.json`):
 - SessionStart: the coordinator's index, then session-start (and week-start on the first working day, `KIT_WORK_DAY`).
