@@ -479,7 +479,8 @@ With the editor holding far more memory than the machine could spare and queued 
 
 **How to apply:**
 - First keep the load down: one scene at a time, an empty scene plus `UnloadUnusedAssetsImmediate` between heavy scenes, one reused camera, shots only near the camera (`KIT_STREAM_REACH_M` of streamed pieces, not the whole world), say when RAM is tight.
-- Restart only when it is that far gone and the user is not using it: stop the service, hold the heavy lock, quit the editor, start `"$UNITY_EXE" -projectpath <project>` (GUI), wait for the bridge, redo what was running.
+- Every agent checks at its exit whether it has swollen (`python tools/unity/editor_memory.py`) and restarts it if so (`--restart` under `heavy.sh`; never in play mode or with a scene unsaved, and a shut editor stays shut).
+- At any other time restart only when it is that far gone and the user is not using it: stop the service, hold the heavy lock, quit the editor, start `"$UNITY_EXE" -projectpath <project>` (GUI), wait for the bridge, redo what was running.
 - The editor may refuse to quit while it compiles; retry, and stop with a clear message instead of starting batch Unity beside it.
 - Save before heavy work and make long steps restartable.
 ```

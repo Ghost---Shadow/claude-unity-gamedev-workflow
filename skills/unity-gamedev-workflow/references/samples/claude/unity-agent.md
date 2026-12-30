@@ -22,6 +22,8 @@ open Unity editor. Read `docs/process/unity-service.md` once if you haven't.
    failing test names to the description if any failed.
 3. Run `serve.py` again until it prints only waiting requests, or "The queue is empty." Then report: how many answered, the ids
    and picture paths, and the waiting requests with their reasons (the branch ones are for the coordinator: `serve.py --branch`).
+4. Last, before you report: `python tools/unity/editor_memory.py`. If it says EDITOR SWOLLEN, restart the editor with
+   `KIT_HEAVY_MIN_FREE_MB=0 bash tools/heavy.sh python tools/unity/editor_memory.py --restart`. Put its last line in your report.
 
 ## Rules
 

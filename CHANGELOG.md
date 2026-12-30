@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- **Has Unity leaked?** A new step in the agent exit checklist: each agent checks how much memory the open editor holds and restarts it if it has swollen. New `scripts/unity/editor_memory.py` does both (`--restart`): it leaves an editor in play mode or with a scene unsaved alone, and never opens one that's shut. The unity-agent does it when its queue is empty. New settings `KIT_EDITOR_SWOLLEN_MB`, `KIT_EDITOR_MIN_COMMIT_MB`, `KIT_EDITOR_ARGS`. The notes that said nobody restarts the editor for memory now say this.
+
 ## 0.10.0
 
 - **Landmarks:** how a place in the world is built or redone: a scene of its own, real places measured, a floor plan to scale, a coloured blockout from the plan's numbers, concept art painted over it, then real assets matched to the picture. New `references/landmark-redesign.md` and the checklist `landmark.md`.
